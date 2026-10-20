@@ -25,20 +25,21 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
 
-import lombok.NoArgsConstructor;
-
 import java.math.BigDecimal;
 import java.net.URI;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 
-@NoArgsConstructor(force = true)
 @Path("/tickets")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
 public class TicketResource {
     private final TicketService service;
+
+    protected TicketResource() {
+        this.service = null;
+    }
 
     @Inject
     public TicketResource(TicketService service) {

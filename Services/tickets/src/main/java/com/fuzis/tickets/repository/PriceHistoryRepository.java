@@ -1,30 +1,36 @@
 package com.fuzis.tickets.repository;
 
 import com.fuzis.tickets.dto.PriceHistoryResponse;
+import com.fuzis.tickets.config.NativeQueries;
+import com.fuzis.tickets.config.TupleValues;
 import com.fuzis.tickets.entity.PriceHistoryEntity;
 import com.fuzis.tickets.util.SortParser.SortPart;
 
-import jakarta.enterprise.context.Dependent;
+import jakarta.data.repository.Insert;
+import jakarta.data.repository.Repository;
+
+import org.hibernate.StatelessSession;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
-@Dependent
-public class PriceHistoryRepository extends JpaRepository {
+@Repository(dataStore = "tickets")
+public interface PriceHistoryRepository {
+    StatelessSession session();
 
-    public PriceHistoryResponse insert(long ticketId, BigDecimal basePrice, int discount) {
+    @Insert
+    PriceHistoryEntity insertEntity(PriceHistoryEntity priceHistory);
+
+    default PriceHistoryResponse insert(long ticketId, BigDecimal basePrice, int discount) {
         PriceHistoryEntity price = new PriceHistoryEntity();
         price.ticketId = ticketId;
         price.basePrice = basePrice;
         price.discount = discount;
-        entityManager.persist(price);
-        entityManager.flush();
-        entityManager.refresh(price);
+        price = insertEntity(price);
+        session().refresh(price);
         PriceHistoryResponse response = new PriceHistoryResponse();
         response.setId(price.id);
         response.setTicketId(price.ticketId);
@@ -34,33 +40,28 @@ public class PriceHistoryRepository extends JpaRepository {
         return response;
     }
 
-    public PriceHistoryResponse findById(long id) {
+    default PriceHistoryResponse findById(long id) {
         String sql =
                 "SELECT id, ticket_id, changed_date, base_price, discount FROM price_histories"
                         + " WHERE id = ?";
 
-        String querySql = sql;
-        Map<Integer, Object> bindings = new HashMap<>();
-        bindings.put(1, id);
-
-        JpaRows rs = rows(querySql, bindings);
-        return rs.next() ? map(rs) : null;
+        return NativeQueries.tuples(session(), sql, List.of(id)).stream()
+                .findFirst()
+                .map(PriceHistoryRepository::map)
+                .orElse(null);
     }
 
-    public Optional<PriceHistoryResponse> latestForTicket(long ticketId) {
+    default Optional<PriceHistoryResponse> latestForTicket(long ticketId) {
         String sql =
                 "SELECT id, ticket_id, changed_date, base_price, discount FROM price_histories"
                         + " WHERE ticket_id = ? ORDER BY changed_date DESC, id DESC LIMIT 1";
 
-        String querySql = sql;
-        Map<Integer, Object> bindings = new HashMap<>();
-        bindings.put(1, ticketId);
-
-        JpaRows rs = rows(querySql, bindings);
-        return rs.next() ? Optional.of(map(rs)) : Optional.empty();
+        return NativeQueries.tuples(session(), sql, List.of(ticketId)).stream()
+                .findFirst()
+                .map(PriceHistoryRepository::map);
     }
 
-    public long count(
+    default long count(
             Long id,
             Long ticketId,
             OffsetDateTime from,
@@ -71,12 +72,10 @@ public class PriceHistoryRepository extends JpaRepository {
         List<Object> params = new ArrayList<>();
         appendFilters(sql, params, id, ticketId, from, to, basePrice, discount);
 
-        JpaRows rs = rows(sql.toString(), params);
-        rs.next();
-        return rs.getLong(1);
+        return ((Number) NativeQueries.scalar(session(), sql.toString(), params)).longValue();
     }
 
-    public List<PriceHistoryResponse> findPage(
+    default List<PriceHistoryResponse> findPage(
             int size,
             long offset,
             Long id,
@@ -102,10 +101,9 @@ public class PriceHistoryRepository extends JpaRepository {
         params.add(size);
         params.add(offset);
 
-        JpaRows rs = rows(sql.toString(), params);
-        List<PriceHistoryResponse> out = new ArrayList<>();
-        while (rs.next()) out.add(map(rs));
-        return out;
+        return NativeQueries.tuples(session(), sql.toString(), params).stream()
+                .map(PriceHistoryRepository::map)
+                .toList();
     }
 
     private static void appendFilters(
@@ -143,13 +141,13 @@ public class PriceHistoryRepository extends JpaRepository {
         }
     }
 
-    private static PriceHistoryResponse map(JpaRows rs) {
+    private static PriceHistoryResponse map(jakarta.persistence.Tuple rs) {
         PriceHistoryResponse r = new PriceHistoryResponse();
-        r.setId(rs.getLong("id"));
-        r.setTicketId(rs.getLong("ticket_id"));
-        r.setChangedDate(rs.getObject("changed_date", OffsetDateTime.class));
-        r.setBasePrice(rs.getBigDecimal("base_price"));
-        r.setDiscount(rs.getInt("discount"));
+        r.setId(TupleValues.longValue(rs, "id"));
+        r.setTicketId(TupleValues.longValue(rs, "ticket_id"));
+        r.setChangedDate(TupleValues.value(rs, "changed_date", OffsetDateTime.class));
+        r.setBasePrice(TupleValues.decimal(rs, "base_price"));
+        r.setDiscount(TupleValues.intValue(rs, "discount"));
         return r;
     }
 }

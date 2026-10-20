@@ -13,14 +13,15 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 
-import lombok.NoArgsConstructor;
-
-@NoArgsConstructor(force = true)
 @Path("/search")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
 public class TicketSearchResource {
     private final TicketService service;
+
+    protected TicketSearchResource() {
+        this.service = null;
+    }
 
     @Inject
     public TicketSearchResource(TicketService service) {

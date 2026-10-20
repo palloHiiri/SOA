@@ -1,72 +1,73 @@
 package com.fuzis.tickets.repository;
 
+import com.fuzis.tickets.config.NativeQueries;
+import com.fuzis.tickets.config.TupleValues;
 import com.fuzis.tickets.dto.VenueResponse;
 import com.fuzis.tickets.entity.VenueEntity;
 import com.fuzis.tickets.exception.ApiException;
 import com.fuzis.tickets.util.SortParser.SortPart;
 
-import jakarta.enterprise.context.Dependent;
-import jakarta.persistence.LockModeType;
+import jakarta.data.repository.Insert;
+import jakarta.data.repository.Repository;
+
+import org.hibernate.LockMode;
+import org.hibernate.StatelessSession;
 
 import java.util.ArrayList;
 import java.util.List;
 
-@Dependent
-public class VenueRepository extends JpaRepository {
+@Repository(dataStore = "tickets")
+public interface VenueRepository {
+    StatelessSession session();
 
-    public VenueRecord findById(long id) {
+    @Insert
+    VenueEntity insertEntity(VenueEntity venue);
+
+    default VenueRecord findById(long id) {
         return findById(id, false);
     }
 
-    public VenueRecord findById(long id, boolean forUpdate) {
+    default VenueRecord findById(long id, boolean forUpdate) {
         VenueEntity venue =
                 forUpdate
-                        ? entityManager.find(VenueEntity.class, id, LockModeType.PESSIMISTIC_WRITE)
-                        : entityManager.find(VenueEntity.class, id);
+                        ? session().get(VenueEntity.class, id, LockMode.PESSIMISTIC_WRITE)
+                        : session().get(VenueEntity.class, id);
         return venue == null ? null : new VenueRecord(venue.id, venue.name, venue.trainSetId);
     }
 
-    public VenueRecord findForUpdate(long id) {
+    default VenueRecord findForUpdate(long id) {
         return findById(id, true);
     }
 
-    public long insert(String name, int trainSetId) {
+    default long insert(String name, int trainSetId) {
         VenueEntity venue = new VenueEntity();
         venue.name = name;
         venue.trainSetId = trainSetId;
-        entityManager.persist(venue);
-        entityManager.flush();
-        return venue.id;
+        return insertEntity(venue).id;
     }
 
-    public void update(long id, String name, int trainSetId) {
-        VenueEntity venue =
-                entityManager.find(VenueEntity.class, id, LockModeType.PESSIMISTIC_WRITE);
+    default void update(long id, String name, int trainSetId) {
+        VenueEntity venue = session().get(VenueEntity.class, id, LockMode.PESSIMISTIC_WRITE);
         if (venue == null) throw ApiException.notFound("Venue not found");
         venue.name = name;
         venue.trainSetId = trainSetId;
-        entityManager.flush();
+        session().update(venue);
     }
 
-    public void delete(long id) {
-        VenueEntity venue =
-                entityManager.find(VenueEntity.class, id, LockModeType.PESSIMISTIC_WRITE);
+    default void delete(long id) {
+        VenueEntity venue = session().get(VenueEntity.class, id, LockMode.PESSIMISTIC_WRITE);
         if (venue == null) throw ApiException.notFound("Venue not found");
-        entityManager.remove(venue);
-        entityManager.flush();
+        session().delete(venue);
     }
 
-    public long count(String name, Integer trainSetId, Long id) {
+    default long count(String name, Integer trainSetId, Long id) {
         StringBuilder sql = new StringBuilder("SELECT COUNT(*) FROM venues WHERE 1=1");
         List<Object> params = new ArrayList<>();
         appendFilters(sql, params, name, trainSetId, id);
-
-        JpaRows rs = rows(sql.toString(), params);
-        rs.next();
-        return rs.getLong(1);
+        return ((Number) NativeQueries.scalar(session(), sql.toString(), params)).longValue();
     }
 
-    public List<VenueResponse> findPage(
+    default List<VenueResponse> findPage(
             int page,
             int size,
             long offset,
@@ -88,10 +89,9 @@ public class VenueRepository extends JpaRepository {
         params.add(size);
         params.add(offset);
 
-        JpaRows rs = rows(sql.toString(), params);
-        List<VenueResponse> result = new ArrayList<>();
-        while (rs.next()) result.add(mapResponse(rs));
-        return result;
+        return NativeQueries.tuples(session(), sql.toString(), params).stream()
+                .map(VenueRepository::mapResponse)
+                .toList();
     }
 
     private static void appendFilters(
@@ -110,17 +110,13 @@ public class VenueRepository extends JpaRepository {
         }
     }
 
-    private static VenueRecord mapRecord(JpaRows rs) {
-        return new VenueRecord(rs.getLong("id"), rs.getString("name"), rs.getInt("train_set_id"));
+    private static VenueResponse mapResponse(jakarta.persistence.Tuple row) {
+        VenueResponse response = new VenueResponse();
+        response.setId(TupleValues.longValue(row, "id"));
+        response.setName(TupleValues.string(row, "name"));
+        response.setTrainSetId(TupleValues.intValue(row, "train_set_id"));
+        return response;
     }
 
-    private static VenueResponse mapResponse(JpaRows rs) {
-        VenueResponse r = new VenueResponse();
-        r.setId(rs.getLong("id"));
-        r.setName(rs.getString("name"));
-        r.setTrainSetId(rs.getInt("train_set_id"));
-        return r;
-    }
-
-    public record VenueRecord(long id, String name, int trainSetId) {}
+    record VenueRecord(long id, String name, int trainSetId) {}
 }

@@ -3,21 +3,24 @@ package com.fuzis.tickets.repository;
 import com.fuzis.tickets.dto.CarriageResponse;
 import com.fuzis.tickets.dto.SeatResponse;
 import com.fuzis.tickets.dto.TrainSetResponse;
+import com.fuzis.tickets.config.NativeQueries;
+import com.fuzis.tickets.config.TupleValues;
 import com.fuzis.tickets.util.InventoryJson;
 import com.fuzis.tickets.util.SortParser.SortPart;
 
-import jakarta.enterprise.context.Dependent;
+import jakarta.data.repository.Repository;
+
+import org.hibernate.StatelessSession;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
-@Dependent
-public class InventoryProjectionRepository extends JpaRepository {
+@Repository(dataStore = "tickets")
+public interface InventoryProjectionRepository {
+    StatelessSession session();
 
-    public List<TrainSetResponse> findTrainSets(
+    default List<TrainSetResponse> findTrainSets(
             int size,
             long offset,
             Integer id,
@@ -55,16 +58,16 @@ public class InventoryProjectionRepository extends JpaRepository {
         params.add(size);
         params.add(offset);
 
-        JpaRows rs = rows(base, params);
-        List<TrainSetResponse> out = new ArrayList<>();
-        while (rs.next())
-            out.add(
-                    InventoryJson.trainSet(
-                            InventoryJson.object(rs.getString("data")), rs.getLong("version")));
-        return out;
+        return NativeQueries.tuples(session(), base, params).stream()
+                .map(
+                        row ->
+                                InventoryJson.trainSet(
+                                        InventoryJson.object(TupleValues.string(row, "data")),
+                                        TupleValues.longValue(row, "version")))
+                .toList();
     }
 
-    public long countTrainSets(
+    default long countTrainSets(
             Integer id, String code, String name, Integer buildNumber, String technicalName) {
         String base =
                 "WITH latest AS (SELECT DISTINCT ON (train_set_id) train_set_id, data, version "
@@ -92,32 +95,30 @@ public class InventoryProjectionRepository extends JpaRepository {
             params.add(technicalName);
         }
 
-        JpaRows rs = rows(base, params);
-        rs.next();
-        return rs.getLong(1);
+        return ((Number) NativeQueries.scalar(session(), base, params)).longValue();
     }
 
-    public Optional<TrainSetSnapshot> latestTrainSet(int trainSetId) {
+    default Optional<TrainSetSnapshot> latestTrainSet(int trainSetId) {
         String sql =
                 "SELECT train_set_id,data::text AS data,version FROM train_set_cdc WHERE"
                         + " train_set_id=? ORDER BY version DESC LIMIT 1";
 
-        String querySql = sql;
-        Map<Integer, Object> bindings = new HashMap<>();
-        bindings.put(1, trainSetId);
-
-        JpaRows rs = rows(querySql, bindings);
-        return rs.next()
-                ? Optional.of(new TrainSetSnapshot(rs.getInt(1), rs.getString(2), rs.getLong(3)))
-                : Optional.empty();
+        return NativeQueries.tuples(session(), sql, List.of(trainSetId)).stream()
+                .findFirst()
+                .map(
+                        row ->
+                                new TrainSetSnapshot(
+                                        TupleValues.intValue(row, "train_set_id"),
+                                        TupleValues.string(row, "data"),
+                                        TupleValues.longValue(row, "version")));
     }
 
-    public boolean carriageExists(String data, String carriageNumber) {
+    default boolean carriageExists(String data, String carriageNumber) {
         return InventoryJson.carriages(InventoryJson.object(data)).stream()
                 .anyMatch(c -> carriageNumber.equals(InventoryJson.string(c, "carriageNumber")));
     }
 
-    public List<CarriageResponse> findCarriages(
+    default List<CarriageResponse> findCarriages(
             int trainSetId,
             int size,
             long offset,
@@ -162,18 +163,17 @@ public class InventoryProjectionRepository extends JpaRepository {
         p.add(size);
         p.add(offset);
 
-        JpaRows rs = rows(sql, p);
-        List<CarriageResponse> out = new ArrayList<>();
-        while (rs.next())
-            out.add(
-                    InventoryJson.carriage(
-                            rs.getString("c") == null
-                                    ? InventoryJson.object("{}")
-                                    : InventoryJson.object(rs.getString("c"))));
-        return out;
+        return NativeQueries.tuples(session(), sql, p).stream()
+                .map(
+                        row -> {
+                            String json = TupleValues.string(row, "c");
+                            return InventoryJson.carriage(
+                                    json == null ? InventoryJson.object("{}") : InventoryJson.object(json));
+                        })
+                .toList();
     }
 
-    public long countCarriages(
+    default long countCarriages(
             int trainSetId,
             String carriageNumber,
             Integer id,
@@ -213,12 +213,10 @@ public class InventoryProjectionRepository extends JpaRepository {
             p.add(carriageTypeCode);
         }
 
-        JpaRows rs = rows(sql, p);
-        rs.next();
-        return rs.getLong(1);
+        return ((Number) NativeQueries.scalar(session(), sql, p)).longValue();
     }
 
-    public List<SeatResponse> findSeats(
+    default List<SeatResponse> findSeats(
             int trainSetId,
             String carriageNumber,
             int size,
@@ -257,13 +255,12 @@ public class InventoryProjectionRepository extends JpaRepository {
         p.add(size);
         p.add(offset);
 
-        JpaRows rs = rows(sql, p);
-        List<SeatResponse> out = new ArrayList<>();
-        while (rs.next()) out.add(InventoryJson.seat(InventoryJson.object(rs.getString("s"))));
-        return out;
+        return NativeQueries.tuples(session(), sql, p).stream()
+                .map(row -> InventoryJson.seat(InventoryJson.object(TupleValues.string(row, "s"))))
+                .toList();
     }
 
-    public long countSeats(
+    default long countSeats(
             int trainSetId,
             String carriageNumber,
             String seatNumber,
@@ -297,12 +294,10 @@ public class InventoryProjectionRepository extends JpaRepository {
             p.add(rotation);
         }
 
-        JpaRows rs = rows(sql, p);
-        rs.next();
-        return rs.getLong(1);
+        return ((Number) NativeQueries.scalar(session(), sql, p)).longValue();
     }
 
-    public Optional<SeatResponse> findAvailableSeat(long sourceTicketId) {
+    default Optional<SeatResponse> findAvailableSeat(long sourceTicketId) {
         String sql =
                 """
                 SELECT CAST(seat AS text) AS seat
@@ -329,10 +324,9 @@ public class InventoryProjectionRepository extends JpaRepository {
                 ORDER BY seat->>'seatNumber'
                 LIMIT 1
                 """;
-        JpaRows result = rows(sql, List.of(sourceTicketId));
-        return result.next()
-                ? Optional.of(InventoryJson.seat(InventoryJson.object(result.getString("seat"))))
-                : Optional.empty();
+        return NativeQueries.tuples(session(), sql, List.of(sourceTicketId)).stream()
+                .findFirst()
+                .map(row -> InventoryJson.seat(InventoryJson.object(TupleValues.string(row, "seat"))));
     }
 
     private static String orderBy(List<SortPart> parts, String defaultExpr) {

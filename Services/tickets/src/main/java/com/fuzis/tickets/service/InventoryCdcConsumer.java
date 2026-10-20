@@ -15,6 +15,7 @@ import jakarta.json.JsonObject;
 import jakarta.json.JsonReader;
 import jakarta.json.JsonString;
 import jakarta.json.JsonValue;
+import jakarta.transaction.Transactional;
 
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
@@ -116,6 +117,7 @@ public class InventoryCdcConsumer {
         }
     }
 
+    @Transactional
     private void process(String rawValue) throws Exception {
         JsonObject value = object(rawValue);
 

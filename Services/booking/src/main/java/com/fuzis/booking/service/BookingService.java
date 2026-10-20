@@ -14,6 +14,8 @@ import com.fuzis.booking.exception.TicketCreationConflictException;
 import com.fuzis.booking.exception.TicketWithoutPriceException;
 import com.fuzis.booking.model.Book;
 
+import org.springframework.core.retry.RetryPolicy;
+import org.springframework.core.retry.RetryTemplate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
@@ -23,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 
@@ -34,7 +37,13 @@ public class BookingService {
 
     private final TicketsClient ticketsClient;
     private final ClientsClient clientsClient;
-    private static final int TICKET_CREATE_ATTEMPTS = 3;
+    private static final RetryTemplate TICKET_CREATE_RETRY =
+            new RetryTemplate(
+                    RetryPolicy.builder()
+                            .maxRetries(2)
+                            .delay(Duration.ofMillis(100))
+                            .includes(TicketCreationConflictException.class)
+                            .build());
 
     private final BookingPersistenceService bookingPersistenceService;
 
@@ -263,30 +272,44 @@ public class BookingService {
 
     private TicketResponse createReplacementTicket(
             TicketResponse sourceTicket, BigDecimal basePrice, int discount) {
-        for (int attempt = 1; attempt <= TICKET_CREATE_ATTEMPTS; attempt++) {
-            SeatResponse seat =
-                    ticketsClient
-                            .findAvailableSeat(sourceTicket.id())
-                            .orElseThrow(() -> new NoAvailableSeatException(sourceTicket.id()));
-            TicketCreateRequest request =
-                    new TicketCreateRequest(
-                            sourceTicket.name(),
-                            sourceTicket.venue().id(),
-                            sourceTicket.carriageNumber(),
-                            seat.seatNumber(),
-                            basePrice,
-                            discount,
-                            sourceTicket.refundable(),
-                            sourceTicket.type());
-            var created = ticketsClient.tryCreateTicket(request);
-            if (created.isPresent()) {
-                return created.get();
+        try {
+            return TICKET_CREATE_RETRY.execute(
+                    () -> createReplacementTicketAttempt(sourceTicket, basePrice, discount));
+        } catch (org.springframework.core.retry.RetryException exception) {
+            if (exception.getCause() instanceof TicketCreationConflictException) {
+                throw new TicketCreationConflictException(sourceTicket.id());
             }
-            log.info(
-                    "Ticket creation conflicted: sourceTicketId={}, attempt={}",
-                    sourceTicket.id(),
-                    attempt);
+            if (exception.getCause() instanceof RuntimeException runtimeException) {
+                throw runtimeException;
+            }
+            if (exception.getCause() instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
+            throw new IllegalStateException("Ticket creation retry failed", exception);
         }
+    }
+
+    private TicketResponse createReplacementTicketAttempt(
+            TicketResponse sourceTicket, BigDecimal basePrice, int discount) {
+        SeatResponse seat =
+                ticketsClient
+                        .findAvailableSeat(sourceTicket.id())
+                        .orElseThrow(() -> new NoAvailableSeatException(sourceTicket.id()));
+        TicketCreateRequest request =
+                new TicketCreateRequest(
+                        sourceTicket.name(),
+                        sourceTicket.venue().id(),
+                        sourceTicket.carriageNumber(),
+                        seat.seatNumber(),
+                        basePrice,
+                        discount,
+                        sourceTicket.refundable(),
+                        sourceTicket.type());
+        var created = ticketsClient.tryCreateTicket(request);
+        if (created.isPresent()) {
+            return created.get();
+        }
+        log.info("Ticket creation conflicted: sourceTicketId={}", sourceTicket.id());
         throw new TicketCreationConflictException(sourceTicket.id());
     }
 

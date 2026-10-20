@@ -20,7 +20,6 @@ import jakarta.transaction.Transactional;
 import java.util.List;
 
 @Dependent
-@Transactional
 public class VenueService {
 
     private final VenueRepository venueRepository;
@@ -37,6 +36,7 @@ public class VenueService {
         this.cdcRepository = cdcRepository;
     }
 
+    @Transactional
     public PageResponse<VenueResponse> list(
             int page, int size, List<String> sort, Long id, String name, Integer trainSetId) {
 
@@ -51,6 +51,7 @@ public class VenueService {
         return new PageResponse<>(content, page, size, total);
     }
 
+    @Transactional
     public VenueResponse get(long id) {
         validate(id);
 
@@ -61,6 +62,7 @@ public class VenueService {
         return response(record);
     }
 
+    @Transactional
     public VenueResponse create(VenueCreateRequest request) {
 
         if (cdcRepository.findLatest(request.getTrainSetId()).isEmpty()) {
@@ -76,6 +78,7 @@ public class VenueService {
         return response(record);
     }
 
+    @Transactional
     public VenueResponse update(long id, VenueUpdateRequest request) {
         validate(id);
 
@@ -102,6 +105,7 @@ public class VenueService {
         return response(record);
     }
 
+    @Transactional
     public void delete(long id) {
         validate(id);
 

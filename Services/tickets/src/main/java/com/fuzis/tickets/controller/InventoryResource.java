@@ -15,15 +15,16 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 
-import lombok.NoArgsConstructor;
-
 import java.util.List;
 
-@NoArgsConstructor(force = true)
 @Path("/train-sets")
 @Produces(MediaType.APPLICATION_JSON)
 public class InventoryResource {
     private final InventoryProjectionService service;
+
+    protected InventoryResource() {
+        this.service = null;
+    }
 
     @Inject
     public InventoryResource(InventoryProjectionService service) {

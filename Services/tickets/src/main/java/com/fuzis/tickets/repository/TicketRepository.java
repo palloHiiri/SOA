@@ -3,35 +3,43 @@ package com.fuzis.tickets.repository;
 import com.fuzis.tickets.dto.TicketResponse;
 import com.fuzis.tickets.dto.TicketType;
 import com.fuzis.tickets.dto.VenueReference;
+import com.fuzis.tickets.config.NativeQueries;
+import com.fuzis.tickets.config.TupleValues;
 import com.fuzis.tickets.entity.TicketEntity;
 import com.fuzis.tickets.exception.ApiException;
 import com.fuzis.tickets.util.SortParser.SortPart;
 
-import jakarta.enterprise.context.Dependent;
-import jakarta.persistence.LockModeType;
+import jakarta.data.repository.Insert;
+import jakarta.data.repository.Repository;
+
+import org.hibernate.LockMode;
+import org.hibernate.StatelessSession;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
-@Dependent
-public class TicketRepository extends JpaRepository {
+@Repository(dataStore = "tickets")
+public interface TicketRepository {
 
-    private static final String LATEST_PRICE =
+    String LATEST_PRICE =
             "LEFT JOIN LATERAL (SELECT ph.base_price, ph.discount "
                     + "FROM price_histories ph WHERE ph.ticket_id = t.id "
                     + "ORDER BY ph.changed_date DESC, ph.id DESC LIMIT 1) ph ON TRUE";
-    private static final String BASE_SELECT =
+    String BASE_SELECT =
             "SELECT t.id, t.name, t.creation_date, t.venue_id, t.carriage_number, "
                     + "t.seat_number, t.refundable, t.type, v.name AS venue_name, "
                     + "v.train_set_id, ph.base_price, ph.discount "
                     + "FROM tickets t JOIN venues v ON v.id=t.venue_id "
                     + LATEST_PRICE;
 
-    public long insert(
+    StatelessSession session();
+
+    @Insert
+    TicketEntity insertEntity(TicketEntity ticket);
+
+    default long insert(
             String name,
             long venueId,
             String carriageNumber,
@@ -45,22 +53,19 @@ public class TicketRepository extends JpaRepository {
         ticket.seatNumber = seatNumber;
         ticket.refundable = refundable;
         ticket.type = type;
-        entityManager.persist(ticket);
-        entityManager.flush();
-        return ticket.id;
+        return insertEntity(ticket).id;
     }
 
-    public TicketResponse findById(long id) {
+    default TicketResponse findById(long id) {
 
         String querySql = BASE_SELECT + " WHERE t.id=?";
-        Map<Integer, Object> bindings = new HashMap<>();
-        bindings.put(1, id);
-
-        JpaRows rs = rows(querySql, bindings);
-        return rs.next() ? map(rs) : null;
+        return NativeQueries.tuples(session(), querySql, List.of(id)).stream()
+                .findFirst()
+                .map(TicketRepository::map)
+                .orElse(null);
     }
 
-    public void update(
+    default void update(
             long id,
             String name,
             long venueId,
@@ -68,8 +73,7 @@ public class TicketRepository extends JpaRepository {
             String seatNumber,
             Boolean refundable,
             TicketType type) {
-        TicketEntity ticket =
-                entityManager.find(TicketEntity.class, id, LockModeType.PESSIMISTIC_WRITE);
+        TicketEntity ticket = session().get(TicketEntity.class, id, LockMode.PESSIMISTIC_WRITE);
         if (ticket == null) throw ApiException.notFound("Ticket not found");
         ticket.name = name;
         ticket.venueId = venueId;
@@ -77,33 +81,26 @@ public class TicketRepository extends JpaRepository {
         ticket.seatNumber = seatNumber;
         ticket.refundable = refundable;
         ticket.type = type;
-        entityManager.flush();
+        session().update(ticket);
     }
 
-    public void delete(long id) {
-        TicketEntity ticket =
-                entityManager.find(TicketEntity.class, id, LockModeType.PESSIMISTIC_WRITE);
+    default void delete(long id) {
+        TicketEntity ticket = session().get(TicketEntity.class, id, LockMode.PESSIMISTIC_WRITE);
         if (ticket == null) throw ApiException.notFound("Ticket not found");
-        entityManager.remove(ticket);
-        entityManager.flush();
+        session().delete(ticket);
     }
 
-    public boolean existsForUpdate(long id) {
-        return entityManager.find(TicketEntity.class, id, LockModeType.PESSIMISTIC_WRITE) != null;
+    default boolean existsForUpdate(long id) {
+        return session().get(TicketEntity.class, id, LockMode.PESSIMISTIC_WRITE) != null;
     }
 
-    public long countByVenue(long venueId) {
+    default long countByVenue(long venueId) {
 
         String querySql = "SELECT COUNT(*) FROM tickets WHERE venue_id=?";
-        Map<Integer, Object> bindings = new HashMap<>();
-        bindings.put(1, venueId);
-
-        JpaRows rs = rows(querySql, bindings);
-        rs.next();
-        return rs.getLong(1);
+        return ((Number) NativeQueries.scalar(session(), querySql, List.of(venueId))).longValue();
     }
 
-    public long count(
+    default long count(
             Long id,
             String name,
             LocalDate creationDate,
@@ -136,12 +133,10 @@ public class TicketRepository extends JpaRepository {
                 basePrice,
                 discount);
 
-        JpaRows rs = rows(sql.toString(), p);
-        rs.next();
-        return rs.getLong(1);
+        return ((Number) NativeQueries.scalar(session(), sql.toString(), p)).longValue();
     }
 
-    public List<TicketResponse> findPage(
+    default List<TicketResponse> findPage(
             int size,
             long offset,
             Long id,
@@ -182,13 +177,12 @@ public class TicketRepository extends JpaRepository {
         p.add(size);
         p.add(offset);
 
-        JpaRows rs = rows(sql.toString(), p);
-        List<TicketResponse> out = new ArrayList<>();
-        while (rs.next()) out.add(map(rs));
-        return out;
+        return NativeQueries.tuples(session(), sql.toString(), p).stream()
+                .map(TicketRepository::map)
+                .toList();
     }
 
-    public long countSearch(String expression) {
+    default long countSearch(String expression) {
         StringBuilder sql =
                 new StringBuilder(
                         "SELECT COUNT(*) FROM tickets t JOIN venues v ON v.id=t.venue_id "
@@ -198,12 +192,10 @@ public class TicketRepository extends JpaRepository {
         List<Object> p = new ArrayList<>();
         bindSearchPattern(p, expression);
 
-        JpaRows rs = rows(sql.toString(), p);
-        rs.next();
-        return rs.getLong(1);
+        return ((Number) NativeQueries.scalar(session(), sql.toString(), p)).longValue();
     }
 
-    public List<TicketResponse> findSearch(
+    default List<TicketResponse> findSearch(
             int size, long offset, String expression, List<SortPart> sorts) {
         StringBuilder sql = new StringBuilder(BASE_SELECT + " WHERE " + searchPredicate());
         List<Object> p = new ArrayList<>();
@@ -218,10 +210,9 @@ public class TicketRepository extends JpaRepository {
         p.add(size);
         p.add(offset);
 
-        JpaRows rs = rows(sql.toString(), p);
-        List<TicketResponse> out = new ArrayList<>();
-        while (rs.next()) out.add(map(rs));
-        return out;
+        return NativeQueries.tuples(session(), sql.toString(), p).stream()
+                .map(TicketRepository::map)
+                .toList();
     }
 
     private static String searchPredicate() {
@@ -246,33 +237,31 @@ public class TicketRepository extends JpaRepository {
         }
     }
 
-    public BigDecimal averageCurrentDiscount() {
+    default BigDecimal averageCurrentDiscount() {
         String sql =
                 "SELECT AVG(ph.discount) FROM tickets t "
                         + "LEFT JOIN LATERAL (SELECT discount FROM price_histories ph "
                         + "WHERE ph.ticket_id=t.id ORDER BY ph.changed_date DESC, "
                         + "ph.id DESC LIMIT 1) ph ON TRUE";
 
-        JpaRows rs = rows(sql, Map.of());
-        rs.next();
-        return rs.getBigDecimal(1);
+        return (BigDecimal) NativeQueries.scalar(session(), sql, List.of());
     }
 
-    public long countTickets() {
+    default long countTickets() {
 
-        JpaRows rs = rows("SELECT COUNT(*) FROM tickets", Map.of());
-        rs.next();
-        return rs.getLong(1);
+        return ((Number) NativeQueries.scalar(session(), "SELECT COUNT(*) FROM tickets", List.of()))
+                .longValue();
     }
 
-    public TicketResponse findLatest() {
+    default TicketResponse findLatest() {
         String sql = BASE_SELECT + " ORDER BY t.creation_date DESC, t.id DESC LIMIT 1";
-
-        JpaRows rs = rows(sql, Map.of());
-        return rs.next() ? map(rs) : null;
+        return NativeQueries.tuples(session(), sql, List.of()).stream()
+                .findFirst()
+                .map(TicketRepository::map)
+                .orElse(null);
     }
 
-    public long countBelowDiscount(
+    default long countBelowDiscount(
             int threshold,
             Long venueId,
             Integer trainSetId,
@@ -312,12 +301,10 @@ public class TicketRepository extends JpaRepository {
             p.add(type.name());
         }
 
-        JpaRows rs = rows(sql.toString(), p);
-        rs.next();
-        return rs.getLong(1);
+        return ((Number) NativeQueries.scalar(session(), sql.toString(), p)).longValue();
     }
 
-    public List<TicketResponse> findBelowDiscount(
+    default List<TicketResponse> findBelowDiscount(
             int size,
             long offset,
             int threshold,
@@ -365,10 +352,9 @@ public class TicketRepository extends JpaRepository {
         p.add(size);
         p.add(offset);
 
-        JpaRows rs = rows(sql.toString(), p);
-        List<TicketResponse> out = new ArrayList<>();
-        while (rs.next()) out.add(map(rs));
-        return out;
+        return NativeQueries.tuples(session(), sql.toString(), p).stream()
+                .map(TicketRepository::map)
+                .toList();
     }
 
     private static void appendFilters(
@@ -431,23 +417,23 @@ public class TicketRepository extends JpaRepository {
         }
     }
 
-    private static TicketResponse map(JpaRows rs) {
+    private static TicketResponse map(jakarta.persistence.Tuple rs) {
         TicketResponse r = new TicketResponse();
-        r.setId(rs.getLong("id"));
-        r.setName(rs.getString("name"));
-        r.setCreationDate(rs.getObject("creation_date", LocalDate.class));
-        r.setBasePrice(rs.getBigDecimal("base_price"));
-        r.setDiscount(rs.getInt("discount"));
-        r.setRefundable((Boolean) rs.getObject("refundable"));
-        String type = rs.getString("type");
+        r.setId(TupleValues.longValue(rs, "id"));
+        r.setName(TupleValues.string(rs, "name"));
+        r.setCreationDate(TupleValues.value(rs, "creation_date", LocalDate.class));
+        r.setBasePrice(TupleValues.decimal(rs, "base_price"));
+        r.setDiscount(TupleValues.intValue(rs, "discount"));
+        r.setRefundable(TupleValues.value(rs, "refundable", Boolean.class));
+        String type = TupleValues.string(rs, "type");
         r.setType(type == null ? null : TicketType.valueOf(type));
         r.setVenue(
                 new VenueReference(
-                        rs.getLong("venue_id"),
-                        rs.getString("venue_name"),
-                        rs.getInt("train_set_id")));
-        r.setCarriageNumber(rs.getString("carriage_number"));
-        r.setSeatNumber(rs.getString("seat_number"));
+                        TupleValues.longValue(rs, "venue_id"),
+                        TupleValues.string(rs, "venue_name"),
+                        TupleValues.intValue(rs, "train_set_id")));
+        r.setCarriageNumber(TupleValues.string(rs, "carriage_number"));
+        r.setSeatNumber(TupleValues.string(rs, "seat_number"));
         return r;
     }
 }

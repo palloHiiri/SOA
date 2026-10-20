@@ -55,6 +55,7 @@ public class TicketService {
         this.priceHistoryRepository = priceHistoryRepository;
     }
 
+    @Transactional
     public PageResponse<TicketResponse> list(
             int page,
             int size,
@@ -108,6 +109,7 @@ public class TicketService {
         return new PageResponse<>(content, page, size, total);
     }
 
+    @Transactional
     public PageResponse<TicketResponse> search(TicketSearchRequest request) {
         if (request == null) {
             throw ApiException.badRequest("Request body is required");
@@ -142,6 +144,7 @@ public class TicketService {
         }
     }
 
+    @Transactional
     public TicketResponse get(long id) {
         validatePositive(id, "id");
 
@@ -152,6 +155,7 @@ public class TicketService {
         return result;
     }
 
+    @Transactional
     public TicketResponse create(TicketCreateRequest request) {
 
         VenueRecord venue = venueRepository.findForUpdate(request.getVenueId());
@@ -192,6 +196,7 @@ public class TicketService {
         return result;
     }
 
+    @Transactional
     public TicketResponse update(long id, TicketUpdateRequest request) {
         validatePositive(id, "id");
 
@@ -236,6 +241,7 @@ public class TicketService {
         return result;
     }
 
+    @Transactional
     public void delete(long id) {
         validatePositive(id, "id");
 
@@ -247,11 +253,13 @@ public class TicketService {
         ticketRepository.delete(id);
     }
 
+    @Transactional
     public Optional<SeatResponse> availableSeat(long sourceTicketId) {
         validatePositive(sourceTicketId, "sourceTicketId");
         return inventoryProjectionRepository.findAvailableSeat(sourceTicketId);
     }
 
+    @Transactional
     public TicketResponse latest() {
 
         TicketResponse result = ticketRepository.findLatest();
@@ -261,6 +269,7 @@ public class TicketService {
         return result;
     }
 
+    @Transactional
     public BigDecimal averageDiscount() {
 
         if (ticketRepository.countTickets() == 0) {
@@ -269,6 +278,7 @@ public class TicketService {
         return ticketRepository.averageCurrentDiscount();
     }
 
+    @Transactional
     public PageResponse<TicketResponse> belowDiscount(
             int threshold,
             int page,

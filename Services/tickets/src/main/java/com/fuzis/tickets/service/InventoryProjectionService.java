@@ -20,7 +20,6 @@ import jakarta.transaction.Transactional;
 import java.util.List;
 
 @Dependent
-@Transactional
 public class InventoryProjectionService {
     private final InventoryProjectionRepository repository;
 
@@ -29,6 +28,7 @@ public class InventoryProjectionService {
         this.repository = repository;
     }
 
+    @Transactional
     public PageResponse<TrainSetResponse> trainSets(
             int page,
             int size,
@@ -50,6 +50,7 @@ public class InventoryProjectionService {
                 total);
     }
 
+    @Transactional
     public TrainSetResponse trainSet(int id) {
         if (id < 1) throw ApiException.badRequest("trainSetId must be greater than or equal to 1");
 
@@ -60,6 +61,7 @@ public class InventoryProjectionService {
         return InventoryJson.trainSet(InventoryJson.object(s.data()), s.version());
     }
 
+    @Transactional
     public PageResponse<CarriageResponse> carriages(
             int trainSetId,
             int page,
@@ -108,6 +110,7 @@ public class InventoryProjectionService {
                 total);
     }
 
+    @Transactional
     public PageResponse<SeatResponse> seats(
             int trainSetId,
             String carriageNumber,

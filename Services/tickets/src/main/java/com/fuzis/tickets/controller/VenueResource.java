@@ -23,17 +23,18 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
 
-import lombok.NoArgsConstructor;
-
 import java.net.URI;
 import java.util.List;
 
-@NoArgsConstructor(force = true)
 @Path("/venues")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
 public class VenueResource {
     private final VenueService service;
+
+    protected VenueResource() {
+        this.service = null;
+    }
 
     @Inject
     public VenueResource(VenueService service) {

@@ -21,20 +21,21 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
 
-import lombok.NoArgsConstructor;
-
 import java.math.BigDecimal;
 import java.net.URI;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 
-@NoArgsConstructor(force = true)
 @Path("/price-histories")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
 public class PriceHistoryResource {
     private final PriceHistoryService service;
+
+    protected PriceHistoryResource() {
+        this.service = null;
+    }
 
     @Inject
     public PriceHistoryResource(PriceHistoryService service) {

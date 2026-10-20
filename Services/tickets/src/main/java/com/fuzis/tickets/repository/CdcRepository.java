@@ -1,48 +1,42 @@
 package com.fuzis.tickets.repository;
 
-import jakarta.enterprise.context.Dependent;
+import com.fuzis.tickets.config.NativeQueries;
+import com.fuzis.tickets.config.TupleValues;
+
+import jakarta.data.repository.Repository;
 import jakarta.transaction.Transactional;
 import jakarta.transaction.Transactional.TxType;
 
-import java.util.HashMap;
-import java.util.Map;
+import org.hibernate.StatelessSession;
+
+import java.util.List;
 import java.util.Optional;
 
-@Dependent
-public class CdcRepository extends JpaRepository {
+@Repository(dataStore = "tickets")
+public interface CdcRepository {
+    StatelessSession session();
 
     @Transactional(TxType.REQUIRES_NEW)
-    public void insertSnapshot(int trainSetId, String data, long version) {
+    default void insertSnapshot(int trainSetId, String data, long version) {
         String sql =
-                "INSERT INTO train_set_cdc (train_set_id, data, version) VALUES (?, ?::jsonb, ?) ON"
-                        + " CONFLICT DO NOTHING";
-
-        String querySql = sql;
-        Map<Integer, Object> bindings = new HashMap<>();
-        bindings.put(1, trainSetId);
-        bindings.put(2, data);
-        bindings.put(3, version);
-        execute(querySql, bindings);
+                "INSERT INTO train_set_cdc (train_set_id, data, version) VALUES (?, CAST(? AS jsonb), ?)"
+                        + " ON CONFLICT DO NOTHING";
+        NativeQueries.execute(session(), sql, List.of(trainSetId, data, version));
     }
 
-    public Optional<CdcSnapshot> findLatest(int trainSetId) {
+    default Optional<CdcSnapshot> findLatest(int trainSetId) {
         String sql =
                 "SELECT train_set_id, data::text AS data, version FROM train_set_cdc WHERE"
                         + " train_set_id = ? ORDER BY version DESC LIMIT 1";
-
-        String querySql = sql;
-        Map<Integer, Object> bindings = new HashMap<>();
-        bindings.put(1, trainSetId);
-
-        JpaRows rs = rows(querySql, bindings);
-        return rs.next()
-                ? Optional.of(
-                        new CdcSnapshot(
-                                rs.getInt("train_set_id"),
-                                rs.getString("data"),
-                                rs.getLong("version")))
-                : Optional.empty();
+        return NativeQueries.tuples(session(), sql, List.of(trainSetId)).stream()
+                .findFirst()
+                .map(
+                        row ->
+                                new CdcSnapshot(
+                                        TupleValues.intValue(row, "train_set_id"),
+                                        TupleValues.string(row, "data"),
+                                        TupleValues.longValue(row, "version")));
     }
 
-    public record CdcSnapshot(int trainSetId, String data, long version) {}
+    record CdcSnapshot(int trainSetId, String data, long version) {}
 }

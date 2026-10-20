@@ -19,7 +19,6 @@ import java.time.OffsetDateTime;
 import java.util.List;
 
 @Dependent
-@Transactional
 public class PriceHistoryService {
     private final PriceHistoryRepository repository;
     private final TicketRepository ticketRepository;
@@ -31,6 +30,7 @@ public class PriceHistoryService {
         this.ticketRepository = ticketRepository;
     }
 
+    @Transactional
     public PageResponse<PriceHistoryResponse> list(
             int page,
             int size,
@@ -56,6 +56,7 @@ public class PriceHistoryService {
                 total);
     }
 
+    @Transactional
     public PriceHistoryResponse get(long id) {
         if (id < 1) throw ApiException.badRequest("id must be greater than or equal to 1");
 
@@ -64,6 +65,7 @@ public class PriceHistoryService {
         return r;
     }
 
+    @Transactional
     public PriceHistoryResponse create(PriceHistoryCreateRequest request) {
 
         if (!ticketRepository.existsForUpdate(request.getTicketId()))
