@@ -1,0 +1,21 @@
+{
+  "name": "notification_delivery_completed_to_conductor",
+  "event": "jsm:notification.orders.delivery.completed",
+  "condition": "$.eventType == 'NotificationDeliveryCompleted'",
+  "actions": [
+    {
+      "action": "complete_task",
+      "complete_task": {
+        "workflowId": "${workflowId}",
+        "taskRefName": "${taskRefName}",
+        "output": {
+          "orderId": "${payload.orderId}",
+          "success": "${payload.success}",
+          "deliveryIds": "${payload.deliveryIds}",
+          "reason": "${payload.reason}"
+        }
+      }
+    }
+  ],
+  "active": true
+}

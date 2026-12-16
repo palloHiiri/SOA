@@ -1,0 +1,625 @@
+name: ${COMPOSE_PROJECT_NAME:-railway-platform}
+services:
+  consul:
+    image: hashicorp/consul:1.22
+    command: ["agent", "-server", "-bootstrap-expect=1", "-ui", "-client=0.0.0.0", "-http-port=8500"]
+    environment:
+      CONSUL_LOCAL_CONFIG: '{"acl":{"enabled":false}}'
+    ports:
+      - "8500:8500"
+    volumes:
+      - consul-data:/consul/data
+    healthcheck:
+      test: ["CMD", "consul", "members"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [backend]
+    restart: unless-stopped
+
+  etcd:
+    image: quay.io/coreos/etcd:v3.6.5
+    command:
+      - /usr/local/bin/etcd
+      - --name=etcd0
+      - --data-dir=/etcd-data
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --advertise-client-urls=http://etcd:2379
+      - --listen-peer-urls=http://0.0.0.0:2380
+      - --initial-advertise-peer-urls=http://etcd:2380
+      - --initial-cluster=etcd0=http://etcd:2380
+      - --initial-cluster-state=new
+    ports:
+      - "2379:2379"
+    volumes:
+      - etcd-data:/etcd-data
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/etcdctl", "endpoint", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [backend]
+    restart: unless-stopped
+
+  redis:
+    image: redis:8.2-alpine
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping 2>/dev/null | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+    networks: [backend]
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:v1.33.1
+    command: ["--smtp", "0.0.0.0:1025"]
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    networks: [backend]
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      CLIENTS_DB_USER: ${CLIENTS_DB_USER:?Set CLIENTS_DB_USER in .env}
+      CLIENTS_DB_PASSWORD: ${CLIENTS_DB_PASSWORD:?Set CLIENTS_DB_PASSWORD in .env}
+      CLIENTS_DB_MIGRATOR_USER: ${CLIENTS_DB_MIGRATOR_USER:?Set CLIENTS_DB_MIGRATOR_USER in .env}
+      CLIENTS_DB_MIGRATOR_PASSWORD: ${CLIENTS_DB_MIGRATOR_PASSWORD:?Set CLIENTS_DB_MIGRATOR_PASSWORD in .env}
+      TICKETS_DB_USER: ${TICKETS_DB_USER:?Set TICKETS_DB_USER in .env}
+      TICKETS_DB_PASSWORD: ${TICKETS_DB_PASSWORD:?Set TICKETS_DB_PASSWORD in .env}
+      FLEET_DB_USER: ${FLEET_DB_USER:-fleet_app}
+      FLEET_DB_PASSWORD: ${FLEET_DB_PASSWORD:?Set FLEET_DB_PASSWORD in .env}
+      FLEET_DB_MIGRATOR_USER: ${FLEET_DB_MIGRATOR_USER:-fleet_migrator}
+      FLEET_DB_MIGRATOR_PASSWORD: ${FLEET_DB_MIGRATOR_PASSWORD:?Set FLEET_DB_MIGRATOR_PASSWORD in .env}
+      SCHEDULE_DB_USER: ${SCHEDULE_DB_USER:-schedule_app}
+      SCHEDULE_DB_PASSWORD: ${SCHEDULE_DB_PASSWORD:?Set SCHEDULE_DB_PASSWORD in .env}
+      SCHEDULE_DB_MIGRATOR_USER: ${SCHEDULE_DB_MIGRATOR_USER:-schedule_migrator}
+      SCHEDULE_DB_MIGRATOR_PASSWORD: ${SCHEDULE_DB_MIGRATOR_PASSWORD:?Set SCHEDULE_DB_MIGRATOR_PASSWORD in .env}
+      TICKETS_DB_MIGRATOR_USER: ${TICKETS_DB_MIGRATOR_USER:?Set TICKETS_DB_MIGRATOR_USER in .env}
+      TICKETS_DB_MIGRATOR_PASSWORD: ${TICKETS_DB_MIGRATOR_PASSWORD:?Set TICKETS_DB_MIGRATOR_PASSWORD in .env}
+      RATING_DB_USER: ${RATING_DB_USER:?Set RATING_DB_USER in .env}
+      RATING_DB_PASSWORD: ${RATING_DB_PASSWORD:?Set RATING_DB_PASSWORD in .env}
+      RATING_DB_MIGRATOR_USER: ${RATING_DB_MIGRATOR_USER:?Set RATING_DB_MIGRATOR_USER in .env}
+      RATING_DB_MIGRATOR_PASSWORD: ${RATING_DB_MIGRATOR_PASSWORD:?Set RATING_DB_MIGRATOR_PASSWORD in .env}
+      BOOKING_DB_USER: ${BOOKING_DB_USER:?Set BOOKING_DB_USER in .env}
+      BOOKING_DB_PASSWORD: ${BOOKING_DB_PASSWORD:?Set BOOKING_DB_PASSWORD in .env}
+      BOOKING_DB_MIGRATOR_USER: ${BOOKING_DB_MIGRATOR_USER:?Set BOOKING_DB_MIGRATOR_USER in .env}
+      BOOKING_DB_MIGRATOR_PASSWORD: ${BOOKING_DB_MIGRATOR_PASSWORD:?Set BOOKING_DB_MIGRATOR_PASSWORD in .env}
+      ORDERS_DB_USER: ${ORDERS_DB_USER:?Set ORDERS_DB_USER in .env}
+      ORDERS_DB_PASSWORD: ${ORDERS_DB_PASSWORD:?Set ORDERS_DB_PASSWORD in .env}
+      ORDERS_DB_MIGRATOR_USER: ${ORDERS_DB_MIGRATOR_USER:?Set ORDERS_DB_MIGRATOR_USER in .env}
+      ORDERS_DB_MIGRATOR_PASSWORD: ${ORDERS_DB_MIGRATOR_PASSWORD:?Set ORDERS_DB_MIGRATOR_PASSWORD in .env}
+      PAYMENTS_DB_USER: ${PAYMENTS_DB_USER:?Set PAYMENTS_DB_USER in .env}
+      PAYMENTS_DB_PASSWORD: ${PAYMENTS_DB_PASSWORD:?Set PAYMENTS_DB_PASSWORD in .env}
+      PAYMENTS_DB_MIGRATOR_USER: ${PAYMENTS_DB_MIGRATOR_USER:?Set PAYMENTS_DB_MIGRATOR_USER in .env}
+      PAYMENTS_DB_MIGRATOR_PASSWORD: ${PAYMENTS_DB_MIGRATOR_PASSWORD:?Set PAYMENTS_DB_MIGRATOR_PASSWORD in .env}
+      TEMPLATOR_DB_USER: ${TEMPLATOR_DB_USER:-templator_app}
+      TEMPLATOR_DB_PASSWORD: ${TEMPLATOR_DB_PASSWORD:?Set TEMPLATOR_DB_PASSWORD in .env}
+      TEMPLATOR_DB_MIGRATOR_USER: ${TEMPLATOR_DB_MIGRATOR_USER:-templator_migrator}
+      TEMPLATOR_DB_MIGRATOR_PASSWORD: ${TEMPLATOR_DB_MIGRATOR_PASSWORD:?Set TEMPLATOR_DB_MIGRATOR_PASSWORD in .env}
+      NOTIFICATION_DB_USER: ${NOTIFICATION_DB_USER:-notification_app}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?Set NOTIFICATION_DB_PASSWORD in .env}
+      NOTIFICATION_DB_MIGRATOR_USER: ${NOTIFICATION_DB_MIGRATOR_USER:-notification_migrator}
+      NOTIFICATION_DB_MIGRATOR_PASSWORD: ${NOTIFICATION_DB_MIGRATOR_PASSWORD:?Set NOTIFICATION_DB_MIGRATOR_PASSWORD in .env}
+      KEYCLOAK_DB: ${KEYCLOAK_DB:-keycloak}
+      KEYCLOAK_DB_USER: ${KEYCLOAK_DB_USER:-keycloak}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD in .env}
+    ports:
+      - "5433:5432"
+    command: postgres -c max_connections=800
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "PGPASSWORD=$$POSTGRES_PASSWORD psql -h 127.0.0.1 -U $$POSTGRES_USER -d postgres -tAc 'SELECT 1' | grep -qx 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [backend]
+    restart: unless-stopped
+
+  postgres-bootstrap:
+    image: postgres:18-alpine
+    entrypoint: ["/bin/sh", "/scripts/bootstrap.sh"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      CLIENTS_DB_USER: ${CLIENTS_DB_USER:?Set CLIENTS_DB_USER in .env}
+      CLIENTS_DB_PASSWORD: ${CLIENTS_DB_PASSWORD:?Set CLIENTS_DB_PASSWORD in .env}
+      CLIENTS_DB_MIGRATOR_USER: ${CLIENTS_DB_MIGRATOR_USER:?Set CLIENTS_DB_MIGRATOR_USER in .env}
+      CLIENTS_DB_MIGRATOR_PASSWORD: ${CLIENTS_DB_MIGRATOR_PASSWORD:?Set CLIENTS_DB_MIGRATOR_PASSWORD in .env}
+      TICKETS_DB_USER: ${TICKETS_DB_USER:?Set TICKETS_DB_USER in .env}
+      TICKETS_DB_PASSWORD: ${TICKETS_DB_PASSWORD:?Set TICKETS_DB_PASSWORD in .env}
+      FLEET_DB_USER: ${FLEET_DB_USER:-fleet_app}
+      FLEET_DB_PASSWORD: ${FLEET_DB_PASSWORD:?Set FLEET_DB_PASSWORD in .env}
+      FLEET_DB_MIGRATOR_USER: ${FLEET_DB_MIGRATOR_USER:-fleet_migrator}
+      FLEET_DB_MIGRATOR_PASSWORD: ${FLEET_DB_MIGRATOR_PASSWORD:?Set FLEET_DB_MIGRATOR_PASSWORD in .env}
+      SCHEDULE_DB_USER: ${SCHEDULE_DB_USER:-schedule_app}
+      SCHEDULE_DB_PASSWORD: ${SCHEDULE_DB_PASSWORD:?Set SCHEDULE_DB_PASSWORD in .env}
+      SCHEDULE_DB_MIGRATOR_USER: ${SCHEDULE_DB_MIGRATOR_USER:-schedule_migrator}
+      SCHEDULE_DB_MIGRATOR_PASSWORD: ${SCHEDULE_DB_MIGRATOR_PASSWORD:?Set SCHEDULE_DB_MIGRATOR_PASSWORD in .env}
+      TICKETS_DB_MIGRATOR_USER: ${TICKETS_DB_MIGRATOR_USER:?Set TICKETS_DB_MIGRATOR_USER in .env}
+      TICKETS_DB_MIGRATOR_PASSWORD: ${TICKETS_DB_MIGRATOR_PASSWORD:?Set TICKETS_DB_MIGRATOR_PASSWORD in .env}
+      RATING_DB_USER: ${RATING_DB_USER:?Set RATING_DB_USER in .env}
+      RATING_DB_PASSWORD: ${RATING_DB_PASSWORD:?Set RATING_DB_PASSWORD in .env}
+      RATING_DB_MIGRATOR_USER: ${RATING_DB_MIGRATOR_USER:?Set RATING_DB_MIGRATOR_USER in .env}
+      RATING_DB_MIGRATOR_PASSWORD: ${RATING_DB_MIGRATOR_PASSWORD:?Set RATING_DB_MIGRATOR_PASSWORD in .env}
+      BOOKING_DB_USER: ${BOOKING_DB_USER:?Set BOOKING_DB_USER in .env}
+      BOOKING_DB_PASSWORD: ${BOOKING_DB_PASSWORD:?Set BOOKING_DB_PASSWORD in .env}
+      BOOKING_DB_MIGRATOR_USER: ${BOOKING_DB_MIGRATOR_USER:?Set BOOKING_DB_MIGRATOR_USER in .env}
+      BOOKING_DB_MIGRATOR_PASSWORD: ${BOOKING_DB_MIGRATOR_PASSWORD:?Set BOOKING_DB_MIGRATOR_PASSWORD in .env}
+      ORDERS_DB_USER: ${ORDERS_DB_USER:?Set ORDERS_DB_USER in .env}
+      ORDERS_DB_PASSWORD: ${ORDERS_DB_PASSWORD:?Set ORDERS_DB_PASSWORD in .env}
+      ORDERS_DB_MIGRATOR_USER: ${ORDERS_DB_MIGRATOR_USER:?Set ORDERS_DB_MIGRATOR_USER in .env}
+      ORDERS_DB_MIGRATOR_PASSWORD: ${ORDERS_DB_MIGRATOR_PASSWORD:?Set ORDERS_DB_MIGRATOR_PASSWORD in .env}
+      PAYMENTS_DB_USER: ${PAYMENTS_DB_USER:?Set PAYMENTS_DB_USER in .env}
+      PAYMENTS_DB_PASSWORD: ${PAYMENTS_DB_PASSWORD:?Set PAYMENTS_DB_PASSWORD in .env}
+      PAYMENTS_DB_MIGRATOR_USER: ${PAYMENTS_DB_MIGRATOR_USER:?Set PAYMENTS_DB_MIGRATOR_USER in .env}
+      PAYMENTS_DB_MIGRATOR_PASSWORD: ${PAYMENTS_DB_MIGRATOR_PASSWORD:?Set PAYMENTS_DB_MIGRATOR_PASSWORD in .env}
+      TEMPLATOR_DB_USER: ${TEMPLATOR_DB_USER:-templator_app}
+      TEMPLATOR_DB_PASSWORD: ${TEMPLATOR_DB_PASSWORD:?Set TEMPLATOR_DB_PASSWORD in .env}
+      TEMPLATOR_DB_MIGRATOR_USER: ${TEMPLATOR_DB_MIGRATOR_USER:-templator_migrator}
+      TEMPLATOR_DB_MIGRATOR_PASSWORD: ${TEMPLATOR_DB_MIGRATOR_PASSWORD:?Set TEMPLATOR_DB_MIGRATOR_PASSWORD in .env}
+      NOTIFICATION_DB_USER: ${NOTIFICATION_DB_USER:-notification_app}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?Set NOTIFICATION_DB_PASSWORD in .env}
+      NOTIFICATION_DB_MIGRATOR_USER: ${NOTIFICATION_DB_MIGRATOR_USER:-notification_migrator}
+      NOTIFICATION_DB_MIGRATOR_PASSWORD: ${NOTIFICATION_DB_MIGRATOR_PASSWORD:?Set NOTIFICATION_DB_MIGRATOR_PASSWORD in .env}
+      CONDUCTOR_DB_USER: ${CONDUCTOR_DB_USER:?Set CONDUCTOR_DB_USER in .env}
+      CONDUCTOR_DB_PASSWORD: ${CONDUCTOR_DB_PASSWORD:?Set CONDUCTOR_DB_PASSWORD in .env}
+      KEYCLOAK_DB: ${KEYCLOAK_DB:-keycloak}
+      KEYCLOAK_DB_USER: ${KEYCLOAK_DB_USER:-keycloak}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD in .env}
+    volumes:
+      - ./Docker/postgres/bootstrap.sh:/scripts/bootstrap.sh:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [backend]
+    restart: "no"
+
+  liquibase:
+    image: liquibase:4.33
+    environment:
+      CLIENTS_DB_USER: ${CLIENTS_DB_USER:?Set CLIENTS_DB_USER in .env}
+      TICKETS_DB_USER: ${TICKETS_DB_USER:?Set TICKETS_DB_USER in .env}
+      RATING_DB_USER: ${RATING_DB_USER:?Set RATING_DB_USER in .env}
+      BOOKING_DB_USER: ${BOOKING_DB_USER:?Set BOOKING_DB_USER in .env}
+      ORDERS_DB_USER: ${ORDERS_DB_USER:?Set ORDERS_DB_USER in .env}
+      PAYMENTS_DB_USER: ${PAYMENTS_DB_USER:?Set PAYMENTS_DB_USER in .env}
+      CLIENTS_DB_MIGRATOR_USER: ${CLIENTS_DB_MIGRATOR_USER:?Set CLIENTS_DB_MIGRATOR_USER in .env}
+      CLIENTS_DB_MIGRATOR_PASSWORD: ${CLIENTS_DB_MIGRATOR_PASSWORD:?Set CLIENTS_DB_MIGRATOR_PASSWORD in .env}
+      FLEET_DB_USER: ${FLEET_DB_USER:-fleet_app}
+      FLEET_DB_MIGRATOR_USER: ${FLEET_DB_MIGRATOR_USER:-fleet_migrator}
+      FLEET_DB_MIGRATOR_PASSWORD: ${FLEET_DB_MIGRATOR_PASSWORD:?Set FLEET_DB_MIGRATOR_PASSWORD in .env}
+      SCHEDULE_DB_USER: ${SCHEDULE_DB_USER:-schedule_app}
+      SCHEDULE_DB_MIGRATOR_USER: ${SCHEDULE_DB_MIGRATOR_USER:-schedule_migrator}
+      SCHEDULE_DB_MIGRATOR_PASSWORD: ${SCHEDULE_DB_MIGRATOR_PASSWORD:?Set SCHEDULE_DB_MIGRATOR_PASSWORD in .env}
+      TICKETS_DB_MIGRATOR_USER: ${TICKETS_DB_MIGRATOR_USER:?Set TICKETS_DB_MIGRATOR_USER in .env}
+      TICKETS_DB_MIGRATOR_PASSWORD: ${TICKETS_DB_MIGRATOR_PASSWORD:?Set TICKETS_DB_MIGRATOR_PASSWORD in .env}
+      RATING_DB_MIGRATOR_USER: ${RATING_DB_MIGRATOR_USER:?Set RATING_DB_MIGRATOR_USER in .env}
+      RATING_DB_MIGRATOR_PASSWORD: ${RATING_DB_MIGRATOR_PASSWORD:?Set RATING_DB_MIGRATOR_PASSWORD in .env}
+      BOOKING_DB_MIGRATOR_USER: ${BOOKING_DB_MIGRATOR_USER:?Set BOOKING_DB_MIGRATOR_USER in .env}
+      BOOKING_DB_MIGRATOR_PASSWORD: ${BOOKING_DB_MIGRATOR_PASSWORD:?Set BOOKING_DB_MIGRATOR_PASSWORD in .env}
+      ORDERS_DB_MIGRATOR_USER: ${ORDERS_DB_MIGRATOR_USER:?Set ORDERS_DB_MIGRATOR_USER in .env}
+      ORDERS_DB_MIGRATOR_PASSWORD: ${ORDERS_DB_MIGRATOR_PASSWORD:?Set ORDERS_DB_MIGRATOR_PASSWORD in .env}
+      PAYMENTS_DB_MIGRATOR_USER: ${PAYMENTS_DB_MIGRATOR_USER:?Set PAYMENTS_DB_MIGRATOR_USER in .env}
+      PAYMENTS_DB_MIGRATOR_PASSWORD: ${PAYMENTS_DB_MIGRATOR_PASSWORD:?Set PAYMENTS_DB_MIGRATOR_PASSWORD in .env}
+      TEMPLATOR_DB_USER: ${TEMPLATOR_DB_USER:-templator_app}
+      TEMPLATOR_DB_PASSWORD: ${TEMPLATOR_DB_PASSWORD:?Set TEMPLATOR_DB_PASSWORD in .env}
+      TEMPLATOR_DB_MIGRATOR_USER: ${TEMPLATOR_DB_MIGRATOR_USER:-templator_migrator}
+      TEMPLATOR_DB_MIGRATOR_PASSWORD: ${TEMPLATOR_DB_MIGRATOR_PASSWORD:?Set TEMPLATOR_DB_MIGRATOR_PASSWORD in .env}
+      NOTIFICATION_DB_USER: ${NOTIFICATION_DB_USER:-notification_app}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?Set NOTIFICATION_DB_PASSWORD in .env}
+      NOTIFICATION_DB_MIGRATOR_USER: ${NOTIFICATION_DB_MIGRATOR_USER:-notification_migrator}
+      NOTIFICATION_DB_MIGRATOR_PASSWORD: ${NOTIFICATION_DB_MIGRATOR_PASSWORD:?Set NOTIFICATION_DB_MIGRATOR_PASSWORD in .env}
+      MAX_ATTEMPTS: 10
+      RETRY_DELAY_SECONDS: 3
+      CONNECT_TIMEOUT_SECONDS: 3
+    volumes:
+      - ./Database:/liquibase/changelog:ro
+      - ./Docker/liquibase/migrate.sh:/liquibase/migrate.sh:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["tr -d '\\015' < /liquibase/migrate.sh > /tmp/migrate.sh && exec /bin/sh /tmp/migrate.sh"]
+    depends_on:
+      postgres-bootstrap:
+        condition: service_completed_successfully
+    networks: [backend]
+    restart: on-failure
+
+  nats:
+    image: nats:2.11-alpine
+    command: ["-c", "/etc/nats/nats.conf"]
+    ports:
+      - "4222:4222"
+      - "8222:8222"
+    volumes:
+      - ./Docker/nats/config/nats.conf:/etc/nats/nats.conf:ro
+      - nats-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8222/healthz >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [backend]
+    restart: unless-stopped
+
+  nats-provisioner:
+    image: natsio/nats-box:0.17.0
+    entrypoint: ["/bin/sh", "/scripts/provision.sh"]
+    environment:
+      NATS_URL: nats://nats:4222
+    volumes:
+      - ./Docker/nats/streams:/nats/streams:ro
+      - ./Docker/nats/consumers:/nats/consumers:ro
+      - ./Docker/nats/provisioner/provision.sh:/scripts/provision.sh:ro
+    depends_on:
+      nats:
+        condition: service_healthy
+    networks: [backend]
+    restart: "no"
+
+  nats-ui:
+    image: ghcr.io/nats-nui/nui:0.9.3
+    ports:
+      - "31312:31311"
+    volumes:
+      - nats-ui-data:/db
+    depends_on:
+      nats:
+        condition: service_healthy
+    networks: [backend]
+    restart: unless-stopped
+
+  conductor:
+    image: conductoross/conductor:3.33.0
+    environment:
+      CONFIG_PROP: conductor.properties
+      CONDUCTOR_DB_USER: ${CONDUCTOR_DB_USER:?Set CONDUCTOR_DB_USER in .env}
+      CONDUCTOR_DB_PASSWORD: ${CONDUCTOR_DB_PASSWORD:?Set CONDUCTOR_DB_PASSWORD in .env}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+      NATS_URL: nats://nats:4222
+      JAVA_OPTS: -Xms512m -Xmx1536m
+    ports:
+      - "127.0.0.1:8083:8080"
+      - "127.0.0.1:5001:5000"
+    volumes:
+      - ./Docker/Conductor/conductor.properties:/app/config/conductor.properties:ro
+    depends_on:
+      postgres-bootstrap:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      nats-provisioner:
+        condition: service_completed_successfully
+    networks: [backend]
+    restart: unless-stopped
+
+  conductor-bootstrap:
+    image: curlimages/curl:8.12.1
+    environment:
+      ORDERS_CONDUCTOR_API_KEY: ${ORDERS_CONDUCTOR_API_KEY:?Set ORDERS_CONDUCTOR_API_KEY in .env}
+    entrypoint: ["/bin/sh", "/scripts/bootstrap.sh"]
+    volumes:
+      - ./Docker/Conductor:/conductor:ro
+      - ./Docker/Conductor/bootstrap.sh:/scripts/bootstrap.sh:ro
+    depends_on:
+      conductor:
+        condition: service_started
+    networks: [backend]
+    restart: "no"
+
+  conductor-nats-ready:
+    image: natsio/nats-box:0.17.0
+    entrypoint: ["/bin/sh", "/scripts/wait-conductor.sh"]
+    environment:
+      NATS_URL: nats://nats:4222
+    volumes:
+      - ./Docker/nats/provisioner/wait-conductor.sh:/scripts/wait-conductor.sh:ro
+    depends_on:
+      conductor-bootstrap:
+        condition: service_completed_successfully
+    networks: [backend]
+    restart: "no"
+
+  keycloak:
+    build:
+      context: ./Docker/Keycloak
+      dockerfile: Dockerfile
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:?Set KEYCLOAK_CLIENT_SECRET in .env}
+      KEYCLOAK_CLI_SECRET: ${KEYCLOAK_CLI_SECRET:?Set KEYCLOAK_CLI_SECRET in .env}
+      BOOKING_TICKETS_CLIENT_SECRET: ${BOOKING_TICKETS_CLIENT_SECRET:?Set BOOKING_TICKETS_CLIENT_SECRET in .env}
+      RATING_TICKETS_CLIENT_SECRET: ${RATING_TICKETS_CLIENT_SECRET:?Set RATING_TICKETS_CLIENT_SECRET in .env}
+      ORDERS_SERVICE_CLIENT_SECRET: ${ORDERS_SERVICE_CLIENT_SECRET:?Set ORDERS_SERVICE_CLIENT_SECRET in .env}
+      PAYMENTS_SERVICE_CLIENT_SECRET: ${PAYMENTS_SERVICE_CLIENT_SECRET:?Set PAYMENTS_SERVICE_CLIENT_SECRET in .env}
+      TEST_USER_USERNAME: ${TEST_USER_USERNAME:?Set TEST_USER_USERNAME in .env}
+      TEST_USER_PASSWORD: ${TEST_USER_PASSWORD:?Set TEST_USER_PASSWORD in .env}
+      APISIX_PUBLIC_URL: ${APISIX_PUBLIC_URL:-http://localhost:9080}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/${KEYCLOAK_DB:-keycloak}
+      KC_DB_USERNAME: ${KEYCLOAK_DB_USER:-keycloak}
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD in .env}
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env}
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8081}
+      KC_HOSTNAME_STRICT: 'false'
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "8081:8080"
+    depends_on:
+      postgres-bootstrap:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "bash -ec 'exec 3<>/dev/tcp/127.0.0.1/9000'"]
+      interval: 15s
+      timeout: 5s
+      retries: 30
+      start_period: 45s
+    networks: [backend]
+    restart: unless-stopped
+
+  keycloak-http-bootstrap:
+    image: python:3.13-slim
+    command: ["python", "/scripts/apply-http-settings.py"]
+    environment:
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env}
+      APISIX_PUBLIC_URL: ${APISIX_PUBLIC_URL:-http://localhost:9080}
+    volumes:
+      - ./Docker/Keycloak/apply-http-settings.py:/scripts/apply-http-settings.py:ro
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    networks: [backend]
+    restart: "no"
+
+  keycloak-group-bootstrap:
+    image: python:3.13-slim
+    command: ["python", "/scripts/ensure-base-user-group.py"]
+    environment:
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env}
+      TEST_USER_USERNAME: ${TEST_USER_USERNAME:?Set TEST_USER_USERNAME in .env}
+    volumes:
+      - ./Docker/Keycloak/ensure-base-user-group.py:/scripts/ensure-base-user-group.py:ro
+    depends_on:
+      keycloak-http-bootstrap:
+        condition: service_completed_successfully
+    networks: [backend]
+    restart: "no"
+
+  frontend:
+    build:
+      context: ./Frontend
+      dockerfile: Dockerfile
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ >/dev/null"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    networks: [backend]
+    restart: unless-stopped
+
+  apisix:
+    build: 
+      context: ./Docker/apisix
+      dockerfile: Dockerfile
+    environment:
+      APISIX_ADMIN_KEY: ${APISIX_ADMIN_KEY:?Set APISIX_ADMIN_KEY in .env}
+      CONSUL_HTTP_TOKEN: ${CONSUL_HTTP_TOKEN:-}
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:?Set KEYCLOAK_CLIENT_SECRET in .env}
+    volumes:
+      - ./Docker/apisix/config.yaml:/usr/local/apisix/conf/config.yaml:ro
+      - ./Docker/apisix/apisix.yaml:/usr/local/apisix/conf/apisix.yaml:ro
+    ports:
+      - "9080:9080"
+      - "9180:9180"
+      - "9443:9443"
+    depends_on:
+      etcd:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      consul:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      keycloak-group-bootstrap:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -H \"X-API-KEY: $$APISIX_ADMIN_KEY\" http://127.0.0.1:9180/apisix/admin/routes >/dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+    networks: [backend]
+    restart: unless-stopped
+
+  apisix-bootstrap:
+    image: curlimages/curl:8.12.1
+    entrypoint: ["/bin/sh", "/scripts/bootstrap.sh"]
+    environment:
+      APISIX_ADMIN_KEY: ${APISIX_ADMIN_KEY:?Set APISIX_ADMIN_KEY in .env}
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:?Set KEYCLOAK_CLIENT_SECRET in .env}
+      APISIX_SESSION_SECRET: ${APISIX_SESSION_SECRET:-local-dev-session-secret-please-change}
+      APISIX_PUBLIC_URL: ${APISIX_PUBLIC_URL:-http://localhost:9080}
+      APISIX_BACKEND_MODE: tomcat
+    volumes:
+      - ./Docker/apisix/bootstrap.sh:/scripts/bootstrap.sh:ro
+      - ./Docker/apisix/routes:/routes:ro
+    depends_on:
+      apisix:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+      mule-esb:
+        condition: service_healthy
+    networks: [backend]
+    restart: "no"
+
+  tomcat:
+    build:
+      context: .
+      dockerfile: Backend/Dockerfile.tomcat
+      args:
+        MAVEN_CENTRAL_URL: ${MAVEN_CENTRAL_URL:-https://repo.maven.apache.org/maven2}
+    mem_limit: 4g
+    environment:
+      SPRING_PROFILES_ACTIVE: docker,tomcat
+      CLIENTS_DB_URL: jdbc:postgresql://postgres:5432/clientsdb
+      CLIENTS_DB_USER: ${CLIENTS_DB_USER:?Set CLIENTS_DB_USER in .env}
+      CLIENTS_DB_PASSWORD: ${CLIENTS_DB_PASSWORD:?Set CLIENTS_DB_PASSWORD in .env}
+      FLEET_DB_URL: jdbc:postgresql://postgres:5432/fleetdb
+      FLEET_DB_USER: ${FLEET_DB_USER:-fleet_app}
+      FLEET_DB_PASSWORD: ${FLEET_DB_PASSWORD:?Set FLEET_DB_PASSWORD in .env}
+      SCHEDULE_DB_URL: jdbc:postgresql://postgres:5432/scheduledb
+      SCHEDULE_DB_USER: ${SCHEDULE_DB_USER:-schedule_app}
+      SCHEDULE_DB_PASSWORD: ${SCHEDULE_DB_PASSWORD:?Set SCHEDULE_DB_PASSWORD in .env}
+      TICKETS_DB_URL: jdbc:postgresql://postgres:5432/ticketsdb
+      TICKETS_DB_USER: ${TICKETS_DB_USER:?Set TICKETS_DB_USER in .env}
+      TICKETS_DB_PASSWORD: ${TICKETS_DB_PASSWORD:?Set TICKETS_DB_PASSWORD in .env}
+      RATING_DB_URL: jdbc:postgresql://postgres:5432/ratingdb
+      RATING_DB_USER: ${RATING_DB_USER:?Set RATING_DB_USER in .env}
+      RATING_DB_PASSWORD: ${RATING_DB_PASSWORD:?Set RATING_DB_PASSWORD in .env}
+      ORDERS_DB_URL: jdbc:postgresql://postgres:5432/ordersdb
+      ORDERS_DB_USER: ${ORDERS_DB_USER:?Set ORDERS_DB_USER in .env}
+      ORDERS_DB_PASSWORD: ${ORDERS_DB_PASSWORD:?Set ORDERS_DB_PASSWORD in .env}
+      ORDERS_SERVICE_CLIENT_SECRET: ${ORDERS_SERVICE_CLIENT_SECRET:?Set ORDERS_SERVICE_CLIENT_SECRET in .env}
+      CONDUCTOR_URL: http://conductor:8080
+      PAYMENTS_DB_URL: jdbc:postgresql://postgres:5432/paymentsdb
+      PAYMENTS_DB_USER: ${PAYMENTS_DB_USER:?Set PAYMENTS_DB_USER in .env}
+      PAYMENTS_DB_PASSWORD: ${PAYMENTS_DB_PASSWORD:?Set PAYMENTS_DB_PASSWORD in .env}
+      TEMPLATOR_DB_URL: jdbc:postgresql://postgres:5432/templatorsdb
+      TEMPLATOR_DB_USER: ${TEMPLATOR_DB_USER:-templator_app}
+      TEMPLATOR_DB_PASSWORD: ${TEMPLATOR_DB_PASSWORD:?Set TEMPLATOR_DB_PASSWORD in .env}
+      TEMPLATOR_INTERNAL_API_KEY: ${TEMPLATOR_INTERNAL_API_KEY:?Set TEMPLATOR_INTERNAL_API_KEY in .env}
+      NOTIFICATION_DB_URL: jdbc:postgresql://postgres:5432/notificationdb
+      NOTIFICATION_DB_USER: ${NOTIFICATION_DB_USER:-notification_app}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?Set NOTIFICATION_DB_PASSWORD in .env}
+      NOTIFICATION_TEMPLATOR_BASE_URL: http://tomcat:8080/templator-service-v1.0.0
+      NOTIFICATION_MAIL_FROM: ${NOTIFICATION_MAIL_FROM:-tickets@railbooking.local}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_AUTH: ${SMTP_AUTH:-false}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+      PAYMENTS_SIMULATOR_ENABLED: "true"
+      ORDERS_CONDUCTOR_API_KEY: ${ORDERS_CONDUCTOR_API_KEY:?Set ORDERS_CONDUCTOR_API_KEY in .env}
+      RATING_TICKETS_CLIENT_ID: rating-service
+      RATING_TICKETS_CLIENT_SECRET: ${RATING_TICKETS_CLIENT_SECRET:?Set RATING_TICKETS_CLIENT_SECRET in .env}
+      BOOKING_DB_URL: jdbc:postgresql://postgres:5432/bookingdb
+      BOOKING_DB_USER: ${BOOKING_DB_USER:?Set BOOKING_DB_USER in .env}
+      BOOKING_DB_PASSWORD: ${BOOKING_DB_PASSWORD:?Set BOOKING_DB_PASSWORD in .env}
+      NATS_URL: nats://nats:4222
+      OIDC_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8081}/realms/railbooking
+      OIDC_JWK_SET_URI: http://keycloak:8080/realms/railbooking/protocol/openid-connect/certs
+      OIDC_TOKEN_URI: http://keycloak:8080/realms/railbooking/protocol/openid-connect/token
+      BOOKING_TICKETS_CLIENT_ID: booking-service
+      BOOKING_TICKETS_CLIENT_SECRET: ${BOOKING_TICKETS_CLIENT_SECRET:?Set BOOKING_TICKETS_CLIENT_SECRET in .env}
+      CONSUL_HOST: consul
+      CONSUL_PORT: 8500
+      FLEET_SERVICE_URL: http://tomcat:8080/fleet-service-v1.0.0
+      SCHEDULE_SERVICE_URL: http://tomcat:8080/schedule-service-v1.0.0
+      SERVER_PORT: 8080
+    expose:
+      - "8080"
+    depends_on:
+      liquibase:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_healthy
+      consul:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      nats-provisioner:
+        condition: service_completed_successfully
+      conductor-nats-ready:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/fleet-service-v1.0.0/actuator/health/readiness | grep -q UP && curl -fsS http://127.0.0.1:8080/schedule-service-v1.0.0/actuator/health/readiness | grep -q UP && curl -fsS http://127.0.0.1:8080/client-service-v1.0.0/actuator/health/readiness | grep -q UP && curl -fsS http://127.0.0.1:8080/ticket-service-v1.0.0/actuator/health/readiness | grep -q UP && curl -fsS http://127.0.0.1:8080/booking-service-v1.0.0/actuator/health/readiness | grep -q UP && curl -fsS http://127.0.0.1:8080/rating-service-v1.0.0/actuator/health/readiness | grep -q UP && curl -fsS http://127.0.0.1:8080/payments-service-v1.0.0/actuator/health/readiness | grep -q UP && curl -fsS http://127.0.0.1:8080/orders-service-v1.0.0/actuator/health/readiness | grep -q UP && curl -fsS http://127.0.0.1:8080/templator-service-v1.0.0/actuator/health/readiness | grep -q UP && curl -fsS http://127.0.0.1:8080/notification-service-v1.0.0/actuator/health/readiness | grep -q UP"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+    networks: [backend]
+    restart: unless-stopped
+
+
+  mule-esb:
+    build:
+      context: .
+      dockerfile: Docker/MuleESB/Dockerfile
+    mem_limit: 1g
+    environment:
+      CONSUL_URL: http://consul:8500
+      APISIX_PUBLIC_URL: ${APISIX_PUBLIC_URL:-http://localhost:9080}
+    expose:
+      - "8081"
+    depends_on:
+      consul:
+        condition: service_healthy
+      tomcat:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", 'curl -fsS http://127.0.0.1:8081/health | grep -q OK && curl -fsS http://consul:8500/v1/health/service/tickets-service?passing=true | grep -q "tickets-service:$$HOSTNAME"']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 90s
+    networks: [backend]
+    restart: unless-stopped
+
+
+  swagger-ui:
+    image: swaggerapi/swagger-ui:v5.32.0
+    environment:
+      URLS: "[{\"url\":\"${APISIX_PUBLIC_URL:-http://localhost:9080}/openapi/client-service/v3/api-docs\",\"name\":\"client-service\"},{\"url\":\"${APISIX_PUBLIC_URL:-http://localhost:9080}/openapi/tickets-service/v3/api-docs\",\"name\":\"tickets-service\"},{\"url\":\"${APISIX_PUBLIC_URL:-http://localhost:9080}/openapi/fleet-service/v3/api-docs\",\"name\":\"fleet-service\"},{\"url\":\"${APISIX_PUBLIC_URL:-http://localhost:9080}/openapi/schedule-service/v3/api-docs\",\"name\":\"schedule-service\"},{\"url\":\"${APISIX_PUBLIC_URL:-http://localhost:9080}/openapi/rating-service/v3/api-docs\",\"name\":\"rating-service\"},{\"url\":\"${APISIX_PUBLIC_URL:-http://localhost:9080}/openapi/booking-service/v3/api-docs\",\"name\":\"booking-service\"},{\"url\":\"${APISIX_PUBLIC_URL:-http://localhost:9080}/openapi/payments-service/v3/api-docs\",\"name\":\"payments-service\"},{\"url\":\"${APISIX_PUBLIC_URL:-http://localhost:9080}/openapi/orders-service/v3/api-docs\",\"name\":\"orders-service\"},{\"url\":\"${APISIX_PUBLIC_URL:-http://localhost:9080}/openapi/templator-service/v3/api-docs\",\"name\":\"templator-service\"},{\"url\":\"${APISIX_PUBLIC_URL:-http://localhost:9080}/openapi/notification-service/v3/api-docs\",\"name\":\"notification-service\"}]"
+      URLS_PRIMARY_NAME: client-service
+      DEEP_LINKING: 'true'
+      DISPLAY_REQUEST_DURATION: 'true'
+    ports:
+      - "127.0.0.1:8099:8080"
+    depends_on:
+      apisix-bootstrap:
+        condition: service_completed_successfully
+    networks: [backend]
+    restart: unless-stopped
+
+networks:
+  backend:
+    name: railway-backend
+    driver: bridge
+
+volumes:
+  consul-data:
+  etcd-data:
+  nats-data:
+  nats-ui-data:
+  redis-data:
+  postgres-data:

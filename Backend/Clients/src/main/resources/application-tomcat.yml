@@ -1,0 +1,7 @@
+spring:
+  cloud:
+    consul:
+      discovery:
+        metadata:
+          contextPath: /client-service-v1.0.0
+        health-check-path: /client-service-v1.0.0/actuator/health/readiness

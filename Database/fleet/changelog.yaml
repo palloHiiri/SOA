@@ -1,0 +1,10 @@
+databaseChangeLog:
+  - include:
+      file: v1/001-catalog.sql
+      relativeToChangelogFile: true
+  - include:
+      file: v1/002-runtime-permissions.sql
+      relativeToChangelogFile: true
+  - include:
+      file: v1/003-grant-runtime-permissions.sql
+      relativeToChangelogFile: true

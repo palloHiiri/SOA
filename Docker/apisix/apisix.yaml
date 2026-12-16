@@ -1,0 +1,3 @@
+# Declarative route bootstrap is intentionally disabled while OIDC client secrets
+# are supplied via environment variables. Use the Admin API or embedded UI.
+# Example route creation is documented in Docs/INFRASTRUCTURE.md.

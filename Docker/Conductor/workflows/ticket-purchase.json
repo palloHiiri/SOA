@@ -1,0 +1,298 @@
+{
+  "name": "ticket_purchase",
+  "description": "Purchase Saga: cart, ticket reservation, payment and booking confirmation.",
+  "version": 1,
+  "schemaVersion": 2,
+  "ownerApp": "railbooking",
+  "ownerEmail": "railbooking@example.local",
+  "failureWorkflow": "ticket_purchase_compensation",
+  "inputParameters": [
+    "orderId",
+    "clientId",
+    "clientSubject",
+    "amount",
+    "currencyCode",
+    "ticketIds",
+    "bookingRequestEventId",
+    "paymentCreateEventId",
+    "bookingConfirmEventId",
+    "paymentCancelEventId",
+    "bookingCancelEventId"
+  ],
+  "tasks": [
+    {
+      "name": "orders_begin",
+      "taskReferenceName": "orders_begin",
+      "type": "HTTP",
+      "inputParameters": {
+        "http_request": {
+          "uri": "http://tomcat:8080/orders-service-v1.0.0/internal/api/v1/orders/${workflow.input.orderId}/start",
+          "method": "POST",
+          "headers": {
+            "X-Conductor-Internal-Key": "__ORDERS_CONDUCTOR_API_KEY__"
+          }
+        }
+      },
+      "retryCount": 3,
+      "retryLogic": "EXPONENTIAL_BACKOFF",
+      "retryDelaySeconds": 5,
+      "timeoutSeconds": 30,
+      "timeoutPolicy": "RETRY"
+    },
+    {
+      "name": "orders_clear_cart",
+      "taskReferenceName": "orders_clear_cart",
+      "type": "HTTP",
+      "inputParameters": {
+        "http_request": {
+          "uri": "http://tomcat:8080/orders-service-v1.0.0/internal/api/v1/orders/${workflow.input.orderId}/clear-cart",
+          "method": "POST",
+          "headers": {
+            "X-Conductor-Internal-Key": "__ORDERS_CONDUCTOR_API_KEY__"
+          }
+        }
+      },
+      "retryCount": 3,
+      "retryLogic": "EXPONENTIAL_BACKOFF",
+      "retryDelaySeconds": 5,
+      "timeoutSeconds": 60,
+      "timeoutPolicy": "RETRY"
+    },
+    {
+      "name": "request_booking",
+      "taskReferenceName": "request_booking",
+      "type": "EVENT",
+      "sink": "jsm:orders.booking.requested",
+      "inputParameters": {
+        "eventId": "${workflow.input.bookingRequestEventId}",
+        "eventType": "BookingRequested",
+        "schemaVersion": 1,
+        "correlationId": "${workflow.input.orderId}",
+        "workflowInstanceId": "${workflow.workflowId}",
+        "payload": {
+          "orderId": "${workflow.input.orderId}",
+          "ticketIds": "${workflow.input.ticketIds}",
+          "taskRefName": "request_booking"
+        }
+      },
+      "asyncComplete": true,
+      "retryCount": 3,
+      "timeoutSeconds": 900,
+      "timeoutPolicy": "RETRY"
+    },
+    {
+      "name": "booking_result",
+      "taskReferenceName": "booking_result",
+      "type": "SWITCH",
+      "decisionCases": {
+        "true": [
+          {
+            "name": "create_payment_session",
+            "taskReferenceName": "create_payment_session",
+            "type": "EVENT",
+            "sink": "jsm:orders.payments.session.requested",
+            "inputParameters": {
+              "eventId": "${workflow.input.paymentCreateEventId}",
+              "eventType": "CreatePaymentSession",
+              "schemaVersion": 1,
+              "correlationId": "${workflow.input.orderId}",
+              "workflowInstanceId": "${workflow.workflowId}",
+              "payload": {
+                "orderId": "${workflow.input.orderId}",
+                "clientId": "${workflow.input.clientId}",
+                "clientSubject": "${workflow.input.clientSubject}",
+                "amount": "${workflow.input.amount}",
+                "currencyCode": "${workflow.input.currencyCode}",
+                "taskRefName": "create_payment_session",
+                "paymentTaskRefName": "wait_for_payment"
+              }
+            },
+            "asyncComplete": true,
+            "retryCount": 10,
+            "timeoutSeconds": 600,
+            "timeoutPolicy": "RETRY"
+          },
+          {
+            "name": "payment_session_created_result",
+            "taskReferenceName": "payment_session_created_result",
+            "type": "SWITCH",
+            "decisionCases": {
+              "true": [
+                {
+                  "name": "wait_for_payment",
+                  "taskReferenceName": "wait_for_payment",
+                  "type": "WAIT"
+                },
+                {
+                  "name": "payment_result",
+                  "taskReferenceName": "payment_result",
+                  "type": "SWITCH",
+                  "decisionCases": {
+                    "true": [
+                      {
+                        "name": "confirm_booking",
+                        "taskReferenceName": "confirm_booking",
+                        "type": "EVENT",
+                        "sink": "jsm:orders.booking.confirmed",
+                        "inputParameters": {
+                          "eventId": "${workflow.input.bookingConfirmEventId}",
+                          "eventType": "BookingConfirmed",
+                          "schemaVersion": 1,
+                          "correlationId": "${workflow.input.orderId}",
+                          "workflowInstanceId": "${workflow.workflowId}",
+                          "payload": {
+                            "orderId": "${workflow.input.orderId}",
+                            "ticketIds": "${workflow.input.ticketIds}",
+                            "taskRefName": "confirm_booking"
+                          }
+                        },
+                        "asyncComplete": true,
+                        "retryCount": 10,
+                        "timeoutSeconds": 900,
+                        "timeoutPolicy": "RETRY"
+                      },
+                      {
+                        "name": "confirmation_result",
+                        "taskReferenceName": "confirmation_result",
+                        "type": "SWITCH",
+                        "decisionCases": {
+                          "true": [
+                            {
+                              "name": "orders_booking_success",
+                              "taskReferenceName": "orders_booking_success",
+                              "type": "HTTP",
+                              "inputParameters": {
+                                "http_request": {
+                                  "uri": "http://tomcat:8080/orders-service-v1.0.0/internal/api/v1/orders/${workflow.input.orderId}/booking-success",
+                                  "method": "POST",
+                                  "headers": {
+                                    "X-Conductor-Internal-Key": "__ORDERS_CONDUCTOR_API_KEY__",
+                                    "Content-Type": "application/json"
+                                  },
+                                  "body": {
+                                    "paymentSessionId": "${wait_for_payment.output.paymentSessionId}"
+                                  }
+                                }
+                              },
+                              "retryCount": 1000,
+                              "retryLogic": "EXPONENTIAL_BACKOFF",
+                              "retryDelaySeconds": 10,
+                              "timeoutSeconds": 60,
+                              "timeoutPolicy": "RETRY"
+                            }
+                          ],
+                          "false": [
+                            {
+                              "name": "confirmation_failed",
+                              "taskReferenceName": "confirmation_failed",
+                              "type": "TERMINATE",
+                              "inputParameters": {
+                                "terminationStatus": "FAILED",
+                                "terminationReason": "Booking confirmation failed"
+                              }
+                            }
+                          ]
+                        },
+                        "defaultCase": [
+                          {
+                            "name": "confirmation_unknown",
+                            "taskReferenceName": "confirmation_unknown",
+                            "type": "TERMINATE",
+                            "inputParameters": {
+                              "terminationStatus": "FAILED",
+                              "terminationReason": "Booking confirmation returned no success result"
+                            }
+                          }
+                        ],
+                        "inputParameters": {
+                          "decisionValue": "${confirm_booking.output.success}"
+                        },
+                        "evaluatorType": "value-param",
+                        "expression": "decisionValue"
+                      }
+                    ],
+                    "false": [
+                      {
+                        "name": "payment_failed",
+                        "taskReferenceName": "payment_failed",
+                        "type": "TERMINATE",
+                        "inputParameters": {
+                          "terminationStatus": "FAILED",
+                          "terminationReason": "Payment failed or session expired"
+                        }
+                      }
+                    ]
+                  },
+                  "defaultCase": [
+                    {
+                      "name": "payment_unknown",
+                      "taskReferenceName": "payment_unknown",
+                      "type": "TERMINATE",
+                      "inputParameters": {
+                        "terminationStatus": "FAILED",
+                        "terminationReason": "Payment result was not successful"
+                      }
+                    }
+                  ],
+                  "inputParameters": {
+                    "decisionValue": "${wait_for_payment.output.success}"
+                  },
+                  "evaluatorType": "value-param",
+                  "expression": "decisionValue"
+                }
+              ]
+            },
+            "defaultCase": [
+              {
+                "name": "payment_session_creation_failed",
+                "taskReferenceName": "payment_session_creation_failed",
+                "type": "TERMINATE",
+                "inputParameters": {
+                  "terminationStatus": "FAILED",
+                  "terminationReason": "Payment session could not be created"
+                }
+              }
+            ],
+            "inputParameters": {
+              "decisionValue": "${create_payment_session.output.success}"
+            },
+            "evaluatorType": "value-param",
+            "expression": "decisionValue"
+          }
+        ],
+        "false": [
+          {
+            "name": "booking_failed",
+            "taskReferenceName": "booking_failed",
+            "type": "TERMINATE",
+            "inputParameters": {
+              "terminationStatus": "FAILED",
+              "terminationReason": "Ticket reservation failed: ${request_booking.output.reason}"
+            }
+          }
+        ]
+      },
+      "defaultCase": [
+        {
+          "name": "booking_unknown",
+          "taskReferenceName": "booking_unknown",
+          "type": "TERMINATE",
+          "inputParameters": {
+            "terminationStatus": "FAILED",
+            "terminationReason": "Booking result was not received (success=${request_booking.output.success}, reason=${request_booking.output.reason})"
+          }
+        }
+      ],
+      "inputParameters": {
+        "decisionValue": "${request_booking.output.success}"
+      },
+      "evaluatorType": "value-param",
+      "expression": "decisionValue"
+    }
+  ],
+  "outputParameters": {
+    "orderId": "${workflow.input.orderId}",
+    "paymentSessionId": "${wait_for_payment.output.paymentSessionId}",
+    "booking": "${confirm_booking.output}"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "payment_cancellation_completed_to_conductor",
+  "event": "jsm:payments.orders.cancellation.completed",
+  "condition": "$.eventType == 'PaymentCancellationCompleted'",
+  "actions": [
+    {
+      "action": "complete_task",
+      "complete_task": {
+        "workflowId": "${workflowId}",
+        "taskRefName": "${taskRefName}",
+        "output": {
+          "orderId": "${payload.orderId}",
+          "success": "${payload.success}",
+          "result": "${payload.result}",
+          "paymentSessionId": "${payload.paymentSessionId}",
+          "reason": "${payload.reason}"
+        }
+      }
+    }
+  ],
+  "active": true
+}

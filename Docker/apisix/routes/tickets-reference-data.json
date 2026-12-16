@@ -1,0 +1,38 @@
+{
+  "name": "tickets-reference-data",
+  "uri": "/api/v1/tickets/ticket-types",
+  "priority": 100,
+  "upstream": {
+    "type": "roundrobin",
+    "discovery_type": "consul",
+    "service_name": "tickets-service",
+    "scheme": "http",
+    "checks": {
+      "active": {
+        "type": "http",
+        "timeout": 2,
+        "http_path": "/health",
+        "healthy": {
+          "interval": 5,
+          "successes": 1,
+          "http_statuses": [
+            200
+          ]
+        },
+        "unhealthy": {
+          "interval": 2,
+          "http_failures": 2,
+          "tcp_failures": 2,
+          "timeouts": 2,
+          "http_statuses": [
+            429,
+            500,
+            502,
+            503,
+            504
+          ]
+        }
+      }
+    }
+  }
+}

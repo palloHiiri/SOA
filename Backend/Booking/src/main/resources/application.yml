@@ -1,0 +1,96 @@
+spring:
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+  application:
+    name: booking-service
+  datasource:
+    url: ${BOOKING_DB_URL:jdbc:postgresql://localhost:5432/bookingdb}
+    username: ${BOOKING_DB_USER:booking_app}
+    password: ${BOOKING_DB_PASSWORD:booking_app}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  liquibase:
+    enabled: false
+  cloud:
+    consul:
+      host: ${CONSUL_HOST:localhost}
+      port: ${CONSUL_PORT:8500}
+      discovery:
+        enabled: true
+        register: false
+        service-name: ${spring.application.name}
+        instance-id: ${spring.application.name}:${HOSTNAME:${random.uuid}}
+        prefer-ip-address: true
+        health-check-interval: 3s
+        health-check-timeout: 2s
+        health-check-critical-timeout: 120s
+        health-check-path: /actuator/health/readiness
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${OIDC_ISSUER_URI:http://localhost:8081/realms/railbooking}
+          jwk-set-uri: ${OIDC_JWK_SET_URI:http://localhost:8081/realms/railbooking/protocol/openid-connect/certs}
+server:
+  port: ${SERVER_PORT:8080}
+  forward-headers-strategy: framework
+  error:
+    include-message: never
+    include-binding-errors: never
+    include-stacktrace: never
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+booking:
+  reservation:
+    lock-duration: ${BOOKING_LOCK_DURATION:30m}
+  scheduler:
+    inbox:
+      interval: ${BOOKING_INBOX_INTERVAL:10s}
+      batch-size: ${BOOKING_INBOX_BATCH_SIZE:100}
+      lock-timeout: ${BOOKING_INBOX_LOCK_TIMEOUT:60s}
+    outbox:
+      interval: ${BOOKING_OUTBOX_INTERVAL:10s}
+      batch-size: ${BOOKING_OUTBOX_BATCH_SIZE:100}
+      lock-timeout: ${BOOKING_OUTBOX_LOCK_TIMEOUT:60s}
+    expired-bookings:
+      interval: ${BOOKING_EXPIRED_INTERVAL:10s}
+      batch-size: ${BOOKING_EXPIRED_BATCH_SIZE:100}
+  tickets:
+    service-id: tickets-service
+    token-url: ${OIDC_TOKEN_URI:http://keycloak:8080/realms/railbooking/protocol/openid-connect/token}
+    client-id: ${BOOKING_TICKETS_CLIENT_ID:booking-service}
+    client-secret: ${BOOKING_TICKETS_CLIENT_SECRET}
+  nats:
+    enabled: ${NATS_ENABLED:true}
+    url: ${NATS_URL:nats://nats:4222}
+    stream: RAILWAY_EVENTS
+    streams:
+      booking-requests: ${BOOKING_REQUESTS_STREAM:RAILWAY_ORDERS_BOOKING_REQUESTED}
+    consumers:
+      booking-requests: BOOKING_REQUESTS
+      refund-requests: REFUND_REQUESTS
+      booking-confirmations: BOOKING_CONFIRMATIONS
+      booking-cancellations: BOOKING_CANCELLATIONS
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [booking-service-v1.0.0] [%thread] %logger{36} - %msg%n"

@@ -1,0 +1,7 @@
+spring:
+  cloud:
+    consul:
+      discovery:
+        metadata:
+          contextPath: /templator-service-v1.0.0
+        health-check-path: /templator-service-v1.0.0/actuator/health/readiness

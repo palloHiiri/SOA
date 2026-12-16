@@ -1,0 +1,220 @@
+{
+  "name": "ticket_fulfillment",
+  "description": "Post-purchase ticket document generation and delivery. Started by the Orders Outbox after booking success.",
+  "version": 1,
+  "schemaVersion": 2,
+  "ownerApp": "railbooking",
+  "ownerEmail": "railbooking@example.local",
+  "failureWorkflow": "ticket_fulfillment_failure",
+  "inputParameters": [
+    "orderId",
+    "templateEventId",
+    "notificationEventId"
+  ],
+  "tasks": [
+    {
+      "name": "load_fulfillment_context",
+      "taskReferenceName": "load_fulfillment_context",
+      "type": "HTTP",
+      "inputParameters": {
+        "http_request": {
+          "uri": "http://tomcat:8080/orders-service-v1.0.0/internal/api/v1/orders/${workflow.input.orderId}/fulfillment-context",
+          "method": "POST",
+          "headers": {
+            "X-Conductor-Internal-Key": "__ORDERS_CONDUCTOR_API_KEY__"
+          }
+        }
+      },
+      "retryCount": 100,
+      "retryLogic": "EXPONENTIAL_BACKOFF",
+      "retryDelaySeconds": 10,
+      "timeoutPolicy": "RETRY",
+      "timeoutSeconds": 60
+    },
+    {
+      "name": "generate_ticket_documents",
+      "taskReferenceName": "generate_ticket_documents",
+      "type": "EVENT",
+      "sink": "jsm:orders.fulfillment.requested",
+      "inputParameters": {
+        "eventId": "${workflow.input.templateEventId}",
+        "eventType": "GenerateTicketDocuments",
+        "schemaVersion": 1,
+        "correlationId": "${workflow.input.orderId}",
+        "workflowInstanceId": "${workflow.workflowId}",
+        "payload": {
+          "orderId": "${workflow.input.orderId}",
+          "ticketSnapshots": "${load_fulfillment_context.output.response.body.ticketSnapshots}",
+          "passengerSnapshots": "${load_fulfillment_context.output.response.body.passengerSnapshots}",
+          "taskRefName": "generate_ticket_documents",
+          "client": "${load_fulfillment_context.output.response.body.client}"
+        }
+      },
+      "asyncComplete": true,
+      "retryCount": 100,
+      "timeoutSeconds": 1800,
+      "timeoutPolicy": "RETRY"
+    },
+    {
+      "name": "template_result",
+      "taskReferenceName": "template_result",
+      "type": "SWITCH",
+      "decisionCases": {
+        "true": [
+          {
+            "name": "save_generated_documents",
+            "taskReferenceName": "save_generated_documents",
+            "type": "HTTP",
+            "inputParameters": {
+              "http_request": {
+                "uri": "http://tomcat:8080/orders-service-v1.0.0/internal/api/v1/orders/${workflow.input.orderId}/fulfillment-generated",
+                "method": "POST",
+                "headers": {
+                  "X-Conductor-Internal-Key": "__ORDERS_CONDUCTOR_API_KEY__",
+                  "Content-Type": "application/json"
+                },
+                "body": {
+                  "documentIds": "${generate_ticket_documents.output.documentIds}"
+                }
+              }
+            },
+            "retryCount": 1000,
+            "retryLogic": "EXPONENTIAL_BACKOFF",
+            "retryDelaySeconds": 10,
+            "timeoutPolicy": "RETRY",
+            "timeoutSeconds": 60
+          },
+          {
+            "name": "mark_fulfillment_delivering",
+            "taskReferenceName": "mark_fulfillment_delivering",
+            "type": "HTTP",
+            "inputParameters": {
+              "http_request": {
+                "uri": "http://tomcat:8080/orders-service-v1.0.0/internal/api/v1/orders/${workflow.input.orderId}/fulfillment-delivering",
+                "method": "POST",
+                "headers": {
+                  "X-Conductor-Internal-Key": "__ORDERS_CONDUCTOR_API_KEY__"
+                }
+              }
+            },
+            "retryCount": 1000,
+            "retryLogic": "EXPONENTIAL_BACKOFF",
+            "retryDelaySeconds": 10,
+            "timeoutPolicy": "RETRY",
+            "timeoutSeconds": 60
+          },
+          {
+            "name": "deliver_ticket_documents",
+            "taskReferenceName": "deliver_ticket_documents",
+            "type": "EVENT",
+            "sink": "jsm:orders.notification.delivery.requested",
+            "inputParameters": {
+              "eventId": "${workflow.input.notificationEventId}",
+              "eventType": "DeliverTicketDocuments",
+              "schemaVersion": 1,
+              "correlationId": "${workflow.input.orderId}",
+              "workflowInstanceId": "${workflow.workflowId}",
+              "payload": {
+                "orderId": "${workflow.input.orderId}",
+                "documentIds": "${generate_ticket_documents.output.documentIds}",
+                "taskRefName": "deliver_ticket_documents",
+                "notificationEmail": "${load_fulfillment_context.output.response.body.notificationEmail}"
+              }
+            },
+            "asyncComplete": true,
+            "retryCount": 100,
+            "timeoutSeconds": 1800,
+            "timeoutPolicy": "RETRY"
+          },
+          {
+            "name": "delivery_result",
+            "taskReferenceName": "delivery_result",
+            "type": "SWITCH",
+            "decisionCases": {
+              "true": [
+                {
+                  "name": "complete_order_fulfillment",
+                  "taskReferenceName": "complete_order_fulfillment",
+                  "type": "HTTP",
+                  "inputParameters": {
+                    "http_request": {
+                      "uri": "http://tomcat:8080/orders-service-v1.0.0/internal/api/v1/orders/${workflow.input.orderId}/fulfillment-completed",
+                      "method": "POST",
+                      "headers": {
+                        "X-Conductor-Internal-Key": "__ORDERS_CONDUCTOR_API_KEY__"
+                      }
+                    }
+                  },
+                  "retryCount": 1000,
+                  "retryLogic": "EXPONENTIAL_BACKOFF",
+                  "retryDelaySeconds": 10,
+                  "timeoutPolicy": "RETRY",
+                  "timeoutSeconds": 60
+                }
+              ],
+              "false": [
+                {
+                  "name": "delivery_failed",
+                  "taskReferenceName": "delivery_failed",
+                  "type": "TERMINATE",
+                  "inputParameters": {
+                    "terminationStatus": "FAILED",
+                    "terminationReason": "Notification delivery failed"
+                  }
+                }
+              ]
+            },
+            "defaultCase": [
+              {
+                "name": "delivery_unknown",
+                "taskReferenceName": "delivery_unknown",
+                "type": "TERMINATE",
+                "inputParameters": {
+                  "terminationStatus": "FAILED",
+                  "terminationReason": "Notification delivery returned no success result"
+                }
+              }
+            ],
+            "inputParameters": {
+              "decisionValue": "${deliver_ticket_documents.output.success}"
+            },
+            "evaluatorType": "value-param",
+            "expression": "decisionValue"
+          }
+        ],
+        "false": [
+          {
+            "name": "template_failed",
+            "taskReferenceName": "template_failed",
+            "type": "TERMINATE",
+            "inputParameters": {
+              "terminationStatus": "FAILED",
+              "terminationReason": "Ticket document generation failed"
+            }
+          }
+        ]
+      },
+      "defaultCase": [
+        {
+          "name": "template_unknown",
+          "taskReferenceName": "template_unknown",
+          "type": "TERMINATE",
+          "inputParameters": {
+            "terminationStatus": "FAILED",
+            "terminationReason": "Template Engine returned no success result"
+          }
+        }
+      ],
+      "inputParameters": {
+        "decisionValue": "${generate_ticket_documents.output.success}"
+      },
+      "evaluatorType": "value-param",
+      "expression": "decisionValue"
+    }
+  ],
+  "outputParameters": {
+    "orderId": "${workflow.input.orderId}",
+    "documentIds": "${generate_ticket_documents.output.documentIds}",
+    "delivery": "${deliver_ticket_documents.output}"
+  }
+}

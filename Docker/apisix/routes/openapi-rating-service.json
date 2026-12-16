@@ -1,0 +1,23 @@
+{
+  "name": "openapi-rating-service",
+  "uri": "/openapi/rating-service/v3/api-docs",
+  "methods": [
+    "GET",
+    "OPTIONS"
+  ],
+  "priority": 20,
+  "plugins": {
+    "proxy-rewrite": {
+      "uri": "/v3/api-docs"
+    },
+    "consul-context-path": {
+      "service_name": "rating-service"
+    }
+  },
+  "upstream": {
+    "type": "roundrobin",
+    "discovery_type": "consul",
+    "service_name": "rating-service",
+    "scheme": "http"
+  }
+}

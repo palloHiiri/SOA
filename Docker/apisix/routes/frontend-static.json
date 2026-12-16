@@ -1,0 +1,21 @@
+{
+  "name": "frontend-static",
+  "uri": "/*",
+  "priority": 1,
+  "upstream": {
+    "type": "roundrobin",
+    "nodes": {
+      "frontend:8080": 1
+    }
+  },
+  "plugins": {
+    "proxy-rewrite": {
+      "headers": {
+        "remove": [
+          "Cookie",
+          "Authorization"
+        ]
+      }
+    }
+  }
+}

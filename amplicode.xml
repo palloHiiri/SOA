@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="AmplicodePersistenceUnitSettings">
+    <persistence-units>
+      <persistence-unit moduleName="booking-service" name="Default">
+        <packages>
+          <package value="com.fuzis.railbooking.booking" />
+        </packages>
+      </persistence-unit>
+      <persistence-unit moduleName="client-service" name="Default">
+        <packages>
+          <package value="com.fuzis.railbooking.clients" />
+        </packages>
+      </persistence-unit>
+      <persistence-unit moduleName="fleet-service" name="Default">
+        <packages>
+          <package value="com.fuzis.railbooking.fleet" />
+        </packages>
+      </persistence-unit>
+      <persistence-unit moduleName="notification-service" name="Default">
+        <packages>
+          <package value="com.fuzis.railbooking.notification" />
+        </packages>
+      </persistence-unit>
+      <persistence-unit moduleName="orders-service" name="Default">
+        <packages>
+          <package value="com.fuzis.railbooking.orders" />
+        </packages>
+      </persistence-unit>
+      <persistence-unit moduleName="payments-service" name="Default">
+        <packages>
+          <package value="com.fuzis.railbooking.payments" />
+        </packages>
+      </persistence-unit>
+      <persistence-unit moduleName="rating-service" name="Default">
+        <packages>
+          <package value="com.fuzis.railbooking.rating" />
+        </packages>
+      </persistence-unit>
+      <persistence-unit moduleName="schedule-service" name="Default">
+        <packages>
+          <package value="com.fuzis.railbooking.schedule" />
+        </packages>
+      </persistence-unit>
+      <persistence-unit moduleName="templator-service" name="Default">
+        <packages>
+          <package value="com.fuzis.railbooking.templator" />
+        </packages>
+      </persistence-unit>
+      <persistence-unit moduleName="ticket-service" name="Default">
+        <packages>
+          <package value="com.fuzis.railbooking.tickets" />
+        </packages>
+      </persistence-unit>
+    </persistence-units>
+  </component>
+</project>

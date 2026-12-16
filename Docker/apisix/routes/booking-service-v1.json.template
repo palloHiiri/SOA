@@ -1,0 +1,77 @@
+{
+  "name": "booking-service-v1",
+  "uri": "/api/v1/bookings/*",
+  "priority": 10,
+  "plugins": {
+    "openid-connect": {
+      "client_id": "apisix",
+      "client_secret": "__KEYCLOAK_CLIENT_SECRET__",
+      "discovery": "http://keycloak:8080/realms/railbooking/.well-known/openid-configuration",
+      "scope": "openid",
+      "bearer_only": false,
+      "use_jwks": true,
+      "token_signing_alg_values_expected": "RS256",
+      "set_access_token_header": true,
+      "access_token_in_authorization_header": true,
+      "realm": "railbooking",
+      "redirect_uri": "__APISIX_PUBLIC_URL__/api/v1/bookings/oidc/callback",
+      "use_pkce": true,
+      "session": {
+        "secret": "__APISIX_SESSION_SECRET__",
+        "cookie": {
+          "lifetime": 28800
+        }
+      },
+      "unauth_action": "deny",
+      "renew_access_token_on_expiry": true,
+      "access_token_expires_leeway": 30,
+      "refresh_session_interval": 300
+    },
+    "consul-context-path": {
+      "service_name": "booking-service",
+      "exclude_uris": [
+        "/api/v1/bookings/oidc/callback"
+      ]
+    },
+    "proxy-rewrite": {
+      "headers": {
+        "remove": [
+          "Cookie"
+        ]
+      }
+    }
+  },
+  "upstream": {
+    "type": "roundrobin",
+    "discovery_type": "consul",
+    "service_name": "booking-service",
+    "scheme": "http",
+    "checks": {
+      "active": {
+        "type": "http",
+        "timeout": 2,
+        "http_path": "/booking-service-v1.0.0/actuator/health/readiness",
+        "healthy": {
+          "interval": 5,
+          "successes": 1,
+          "http_statuses": [
+            200
+          ]
+        },
+        "unhealthy": {
+          "interval": 2,
+          "http_failures": 2,
+          "tcp_failures": 2,
+          "timeouts": 2,
+          "http_statuses": [
+            429,
+            500,
+            502,
+            503,
+            504
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,7 @@
+spring:
+  cloud:
+    consul:
+      discovery:
+        metadata:
+          contextPath: /notification-service-v1.0.0
+        health-check-path: /notification-service-v1.0.0/actuator/health/readiness

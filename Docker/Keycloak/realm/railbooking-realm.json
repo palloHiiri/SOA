@@ -1,0 +1,312 @@
+{
+  "realm": "railbooking",
+  "enabled": true,
+  "displayName": "Rail Booking",
+  "sslRequired": "none",
+  "registrationAllowed": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "roles": {
+    "realm": [
+      {
+        "name": "rb:clientsSrv:baseUse",
+        "description": "Use client-service endpoints"
+      },
+      {
+        "name": "rb:ticketsSrv:baseUse",
+        "description": "Use ticket-service endpoints"
+      },
+      {
+        "name": "rb:bookingSrv:baseUse",
+        "description": "Base access to Booking Service"
+      },
+      {
+        "name": "rb:ratingSrv:baseUse",
+        "description": "Calculate ticket prices"
+      },
+      {
+        "name": "rb:ratingSrv:admin",
+        "description": "Manage rate plans"
+      },
+      {
+        "name": "rb:ordersSrv:baseUse",
+        "description": "Use Orders Service endpoints"
+      },
+      {
+        "name": "rb:ordersSrv:admin",
+        "description": "Manage Orders Service operations"
+      },
+      {
+        "name": "rb:paymentsSrv:baseUse",
+        "description": "Use Payments Service endpoints"
+      },
+      {
+        "name": "rb:paymentsSrv:admin",
+        "description": "Manage Payments Service operations"
+      },
+      {
+        "name": "rb:clientsSrv:internalUse",
+        "description": "Внутренние операции Clients для Orders Service"
+      },
+      {
+        "name": "rb:fleetSrv:admin"
+      },
+      {
+        "name": "rb:scheduleSrv:admin"
+      },
+      {
+        "name": "rb:ticketsSrv:admin"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "apisix",
+      "name": "APISIX OIDC",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "__KEYCLOAK_CLIENT_SECRET__",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "__APISIX_PUBLIC_URL__/*"
+      ],
+      "webOrigins": [
+        "__APISIX_PUBLIC_URL__"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "__APISIX_PUBLIC_URL__/*"
+      }
+    },
+    {
+      "clientId": "railbooking-cli",
+      "name": "Rail Booking CLI (development only)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "__KEYCLOAK_CLI_SECRET__",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "realm-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "multivalued": "true",
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String"
+          }
+        }
+      ],
+      "authorizationServicesEnabled": false
+    },
+    {
+      "clientId": "booking-service",
+      "name": "Booking Service to Tickets Service",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "__BOOKING_TICKETS_CLIENT_SECRET__",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "authorizationServicesEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "realm-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "multivalued": "true",
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "rating-service",
+      "name": "Rating Service to Tickets Service",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "__RATING_TICKETS_CLIENT_SECRET__",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "authorizationServicesEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "realm-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "multivalued": "true",
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "orders-service",
+      "name": "Orders Service internal API",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "__ORDERS_SERVICE_CLIENT_SECRET__",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "authorizationServicesEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "realm-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "multivalued": "true",
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "payments-service",
+      "name": "Payments Service internal API",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "__PAYMENTS_SERVICE_CLIENT_SECRET__",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "authorizationServicesEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "realm-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "multivalued": "true",
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "id": "8b8b0e6e-0a25-4e66-a2e8-2c5f7c3b9a10",
+      "username": "__TEST_USER_USERNAME__",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "__TEST_USER_PASSWORD__",
+          "temporary": false
+        }
+      ],
+      "firstName": "Test",
+      "lastName": "User",
+      "email": "test.user@example.com",
+      "groups": [
+        "/rb:base_user"
+      ]
+    },
+    {
+      "username": "service-account-booking-service",
+      "enabled": true,
+      "serviceAccountClientId": "booking-service",
+      "realmRoles": [
+        "rb:ticketsSrv:baseUse"
+      ]
+    },
+    {
+      "username": "service-account-rating-service",
+      "enabled": true,
+      "serviceAccountClientId": "rating-service",
+      "realmRoles": [
+        "rb:ticketsSrv:baseUse"
+      ]
+    },
+    {
+      "username": "service-account-orders-service",
+      "enabled": true,
+      "serviceAccountClientId": "orders-service",
+      "realmRoles": [
+        "rb:clientsSrv:baseUse",
+        "rb:ticketsSrv:baseUse",
+        "rb:ratingSrv:baseUse",
+        "rb:bookingSrv:baseUse",
+        "rb:paymentsSrv:baseUse",
+        "rb:clientsSrv:internalUse"
+      ]
+    },
+    {
+      "username": "service-account-payments-service",
+      "enabled": true,
+      "serviceAccountClientId": "payments-service",
+      "realmRoles": [
+        "rb:paymentsSrv:baseUse"
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "name": "rb:base_user",
+      "realmRoles": [
+        "rb:clientsSrv:baseUse",
+        "rb:ticketsSrv:baseUse",
+        "rb:bookingSrv:baseUse",
+        "rb:ratingSrv:baseUse",
+        "rb:ordersSrv:baseUse",
+        "rb:paymentsSrv:baseUse"
+      ],
+      "clientRoles": {}
+    }
+  ],
+  "defaultGroups": [
+    "/rb:base_user"
+  ],
+  "accessTokenLifespan": 900,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 28800,
+  "clientSessionIdleTimeout": 1800,
+  "clientSessionMaxLifespan": 28800
+}

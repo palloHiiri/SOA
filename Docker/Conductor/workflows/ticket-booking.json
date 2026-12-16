@@ -1,0 +1,38 @@
+{
+  "name": "ticket_booking",
+  "description": "Reserves one or more tickets through Booking Service using NATS JetStream.",
+  "version": 1,
+  "schemaVersion": 2,
+  "ownerApp": "railbooking",
+  "ownerEmail": "railbooking@example.local",
+  "inputParameters": [
+    "orderId",
+    "ticketIds"
+  ],
+  "tasks": [
+    {
+      "name": "request_booking",
+      "taskReferenceName": "request_booking",
+      "type": "EVENT",
+      "sink": "jsm:orders.booking.requested",
+      "inputParameters": {
+        "eventId": "${workflow.input.orderId}",
+        "eventType": "BookingRequested",
+        "schemaVersion": 1,
+        "correlationId": "${workflow.input.orderId}",
+        "payload": {
+          "orderId": "${workflow.input.orderId}",
+          "ticketIds": "${workflow.input.ticketIds}",
+          "taskRefName": "request_booking"
+        }
+      },
+      "asyncComplete": true,
+      "retryCount": 2,
+      "timeoutSeconds": 900,
+      "timeoutPolicy": "TIME_OUT_WF"
+    }
+  ],
+  "outputParameters": {
+    "bookingResult": "${request_booking.output}"
+  }
+}

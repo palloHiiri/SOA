@@ -1,0 +1,9 @@
+spring:
+  application:
+    name: tickets-soap-service
+  cloud:
+    consul:
+      discovery:
+        metadata:
+          contextPath: /ticket-service-v1.0.0
+        health-check-path: /ticket-service-v1.0.0/actuator/health/readiness

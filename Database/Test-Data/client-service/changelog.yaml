@@ -1,0 +1,4 @@
+databaseChangeLog:
+  - include:
+      file: v1/001-insert-default-test-client.sql
+      relativeToChangelogFile: true

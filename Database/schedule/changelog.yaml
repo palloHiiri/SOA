@@ -1,0 +1,13 @@
+databaseChangeLog:
+  - include:
+      file: v1/001-catalog.sql
+      relativeToChangelogFile: true
+  - include:
+      file: v1/002-trip-status.sql
+      relativeToChangelogFile: true
+  - include:
+      file: v1/003-runtime-permissions.sql
+      relativeToChangelogFile: true
+  - include:
+      file: v1/004-grant-runtime-permissions.sql
+      relativeToChangelogFile: true

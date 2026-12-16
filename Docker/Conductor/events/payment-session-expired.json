@@ -1,0 +1,21 @@
+{
+  "name": "payment_session_expired_to_conductor",
+  "event": "jsm:payments.orders.payment.session.expired",
+  "condition": "$.eventType == 'PaymentSessionExpired'",
+  "actions": [
+    {
+      "action": "complete_task",
+      "complete_task": {
+        "workflowId": "${workflowId}",
+        "taskRefName": "${taskRefName}",
+        "output": {
+          "orderId": "${payload.orderId}",
+          "success": "${payload.success}",
+          "paymentSessionId": "${payload.paymentSessionId}",
+          "reason": "${payload.reason}"
+        }
+      }
+    }
+  ],
+  "active": true
+}

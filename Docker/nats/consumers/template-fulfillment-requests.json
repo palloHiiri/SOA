@@ -1,0 +1,13 @@
+{
+  "durable_name": "TEMPLATE_FULFILLMENT_REQUESTS",
+  "name": "TEMPLATE_FULFILLMENT_REQUESTS",
+  "description": "Durable pull consumer for ticket document generation commands",
+  "deliver_policy": "all",
+  "ack_policy": "explicit",
+  "ack_wait": 300000000000,
+  "max_deliver": -1,
+  "filter_subject": "railway.orders.fulfillment.requested",
+  "replay_policy": "instant",
+  "max_ack_pending": 1000,
+  "max_waiting": 512
+}

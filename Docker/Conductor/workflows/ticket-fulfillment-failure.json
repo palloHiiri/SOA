@@ -1,0 +1,29 @@
+{
+  "name": "ticket_fulfillment_failure",
+  "description": "Marks fulfillment as failed without reversing a successful purchase.",
+  "version": 1,
+  "schemaVersion": 2,
+  "ownerApp": "railbooking",
+  "ownerEmail": "railbooking@example.local",
+  "inputParameters": ["orderId"],
+  "tasks": [
+    {
+      "name": "mark_fulfillment_failed",
+      "taskReferenceName": "mark_fulfillment_failed",
+      "type": "HTTP",
+      "inputParameters": {
+        "http_request": {
+          "uri": "http://tomcat:8080/orders-service-v1.0.0/internal/api/v1/orders/${workflow.input.orderId}/fulfillment-failed",
+          "method": "POST",
+          "headers": { "X-Conductor-Internal-Key": "__ORDERS_CONDUCTOR_API_KEY__" }
+        }
+      },
+      "retryCount": 1000,
+      "retryLogic": "EXPONENTIAL_BACKOFF",
+      "retryDelaySeconds": 10,
+      "timeoutPolicy": "RETRY",
+      "timeoutSeconds": 60
+    }
+  ],
+  "outputParameters": { "orderId": "${workflow.input.orderId}", "fulfillmentFailed": true }
+}

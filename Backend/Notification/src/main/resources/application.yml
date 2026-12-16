@@ -1,0 +1,85 @@
+spring:
+  application:
+    name: notification-service
+  datasource:
+    url: ${NOTIFICATION_DB_URL:jdbc:postgresql://localhost:5432/notificationdb}
+    username: ${NOTIFICATION_DB_USER:notification_app}
+    password: ${NOTIFICATION_DB_PASSWORD:notification_app}
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  liquibase:
+    enabled: false
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${SMTP_AUTH:false}
+          connectiontimeout: 3000
+          timeout: 10000
+          writetimeout: 10000
+          starttls:
+            enable: ${SMTP_STARTTLS:false}
+  cloud:
+    consul:
+      host: ${CONSUL_HOST:localhost}
+      port: ${CONSUL_PORT:8500}
+      discovery:
+        enabled: true
+        register: false
+        service-name: ${spring.application.name}
+        instance-id: ${spring.application.name}:${HOSTNAME:${random.uuid}}
+        prefer-ip-address: true
+        health-check-interval: 3s
+        health-check-timeout: 2s
+        health-check-critical-timeout: 120s
+        health-check-path: /actuator/health/readiness
+server:
+  port: ${SERVER_PORT:8080}
+  forward-headers-strategy: framework
+  error:
+    include-message: never
+    include-binding-errors: never
+    include-stacktrace: never
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+notification:
+  nats:
+    url: ${NATS_URL:nats://localhost:4222}
+    enabled: ${NOTIFICATION_NATS_ENABLED:true}
+  templator:
+    base-url: ${NOTIFICATION_TEMPLATOR_BASE_URL:http://localhost:8080/templator-service-v1.0.0}
+    api-key: ${TEMPLATOR_INTERNAL_API_KEY:}
+  mail:
+    from: ${NOTIFICATION_MAIL_FROM:tickets@railbooking.local}
+  scheduler:
+    inbox-interval: ${NOTIFICATION_INBOX_INTERVAL:2s}
+    outbox-interval: ${NOTIFICATION_OUTBOX_INTERVAL:2s}
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [notification-service-v1.0.0] [%thread] %logger{36} - %msg%n"

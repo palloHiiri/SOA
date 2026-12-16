@@ -1,0 +1,21 @@
+{
+  "name": "payment_session_created_to_conductor",
+  "event": "jsm:payments.orders.session.created",
+  "condition": "$.eventType == 'PaymentSessionCreated'",
+  "actions": [
+    {
+      "action": "complete_task",
+      "complete_task": {
+        "workflowId": "${workflowId}",
+        "taskRefName": "${taskRefName}",
+        "output": {
+          "orderId": "${payload.orderId}",
+          "success": "${payload.success}",
+          "paymentSessionId": "${payload.paymentSessionId}",
+          "expiresAt": "${payload.expiresAt}"
+        }
+      }
+    }
+  ],
+  "active": true
+}

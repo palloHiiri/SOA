@@ -1,0 +1,13 @@
+{
+  "durable_name": "REFUND_RESULTS",
+  "name": "REFUND_RESULTS",
+  "description": "Durable pull consumer for railway.booking.orders.refund.completed",
+  "deliver_policy": "all",
+  "ack_policy": "explicit",
+  "ack_wait": 30000000000,
+  "max_deliver": -1,
+  "filter_subject": "railway.booking.orders.refund.completed",
+  "replay_policy": "instant",
+  "max_ack_pending": 1000,
+  "max_waiting": 512
+}

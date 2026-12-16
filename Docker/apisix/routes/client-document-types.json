@@ -1,0 +1,43 @@
+{
+  "name": "client-document-types",
+  "uri": "/api/v1/document-types",
+  "priority": 100,
+  "plugins": {
+    "consul-context-path": {
+      "service_name": "client-service"
+    }
+  },
+  "upstream": {
+    "type": "roundrobin",
+    "discovery_type": "consul",
+    "service_name": "client-service",
+    "scheme": "http",
+    "checks": {
+      "active": {
+        "type": "http",
+        "timeout": 2,
+        "http_path": "/client-service-v1.0.0/actuator/health/readiness",
+        "healthy": {
+          "interval": 5,
+          "successes": 1,
+          "http_statuses": [
+            200
+          ]
+        },
+        "unhealthy": {
+          "interval": 2,
+          "http_failures": 2,
+          "tcp_failures": 2,
+          "timeouts": 2,
+          "http_statuses": [
+            429,
+            500,
+            502,
+            503,
+            504
+          ]
+        }
+      }
+    }
+  }
+}

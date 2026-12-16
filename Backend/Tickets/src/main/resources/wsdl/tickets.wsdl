@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
+                  xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+                  xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+                  xmlns:tns="urn:railbooking:tickets:v1"
+                  targetNamespace="urn:railbooking:tickets:v1">
+  <wsdl:types>
+    <xsd:schema targetNamespace="urn:railbooking:tickets:v1" elementFormDefault="qualified">
+      <xsd:complexType name="TicketType">
+        <xsd:sequence>
+          <xsd:element name="ticketTypeId" type="xsd:int" minOccurs="0"/>
+          <xsd:element name="code" type="xsd:string" minOccurs="0"/>
+          <xsd:element name="name" type="xsd:string" minOccurs="0"/>
+        </xsd:sequence>
+      </xsd:complexType>
+      <xsd:complexType name="Ticket">
+        <xsd:sequence>
+          <xsd:element name="ticketId" type="xsd:string"/>
+          <xsd:element name="tripId" type="xsd:long"/>
+          <xsd:element name="carriageId" type="xsd:long"/>
+          <xsd:element name="carriageSeatId" type="xsd:int"/>
+          <xsd:element name="ticketType" type="tns:TicketType"/>
+          <xsd:element name="createdAt" type="xsd:dateTime" minOccurs="0"/>
+        </xsd:sequence>
+      </xsd:complexType>
+      <xsd:complexType name="TicketPricingData">
+        <xsd:sequence>
+          <xsd:element name="ticketId" type="xsd:string"/>
+          <xsd:element name="carriageId" type="xsd:long"/>
+          <xsd:element name="ticketTypeCode" type="xsd:string"/>
+          <xsd:element name="tripId" type="xsd:long"/>
+          <xsd:element name="carriageSeatId" type="xsd:int"/>
+          <xsd:element name="ticketTypeName" type="xsd:string"/>
+        </xsd:sequence>
+      </xsd:complexType>
+      <xsd:complexType name="TicketList">
+        <xsd:sequence><xsd:element name="ticket" type="tns:Ticket" minOccurs="0" maxOccurs="unbounded"/></xsd:sequence>
+      </xsd:complexType>
+      <xsd:element name="getTicketTypesRequest"><xsd:complexType/></xsd:element>
+      <xsd:element name="getTicketTypesResponse"><xsd:complexType><xsd:sequence><xsd:element name="ticketTypes"><xsd:complexType><xsd:sequence><xsd:element name="ticketType" type="tns:TicketType" minOccurs="0" maxOccurs="unbounded"/></xsd:sequence></xsd:complexType></xsd:element></xsd:sequence></xsd:complexType></xsd:element>
+      <xsd:element name="getTicketByIdRequest"><xsd:complexType><xsd:sequence><xsd:element name="ticketId" type="xsd:string"/></xsd:sequence></xsd:complexType></xsd:element>
+      <xsd:element name="getTicketByIdResponse"><xsd:complexType><xsd:sequence><xsd:element name="ticket" type="tns:Ticket"/></xsd:sequence></xsd:complexType></xsd:element>
+      <xsd:element name="getTicketsByTripAndCarriageRequest"><xsd:complexType><xsd:sequence><xsd:element name="tripId" type="xsd:long"/><xsd:element name="carriageId" type="xsd:long"/><xsd:element name="carriageSeatId" type="xsd:int" minOccurs="0"/></xsd:sequence></xsd:complexType></xsd:element>
+      <xsd:element name="getTicketsByTripAndCarriageResponse"><xsd:complexType><xsd:sequence><xsd:element name="tickets" type="tns:TicketList"/></xsd:sequence></xsd:complexType></xsd:element>
+      <xsd:element name="getTicketsBulkRequest"><xsd:complexType><xsd:sequence><xsd:element name="ticketIds"><xsd:complexType><xsd:sequence><xsd:element name="ticketId" type="xsd:string" minOccurs="1" maxOccurs="100"/></xsd:sequence></xsd:complexType></xsd:element></xsd:sequence></xsd:complexType></xsd:element>
+      <xsd:element name="getTicketsBulkResponse"><xsd:complexType><xsd:sequence><xsd:element name="tickets"><xsd:complexType><xsd:sequence><xsd:element name="ticket" type="tns:TicketPricingData" minOccurs="0" maxOccurs="100"/></xsd:sequence></xsd:complexType></xsd:element></xsd:sequence></xsd:complexType></xsd:element>
+      <xsd:element name="batchCheckTicketsRequest"><xsd:complexType><xsd:sequence><xsd:element name="ticketIds"><xsd:complexType><xsd:sequence><xsd:element name="ticketId" type="xsd:string" minOccurs="1" maxOccurs="200"/></xsd:sequence></xsd:complexType></xsd:element></xsd:sequence></xsd:complexType></xsd:element>
+      <xsd:element name="batchCheckTicketsResponse"><xsd:complexType><xsd:sequence><xsd:element name="existingTicketIds"><xsd:complexType><xsd:sequence><xsd:element name="ticketId" type="xsd:string" minOccurs="0" maxOccurs="200"/></xsd:sequence></xsd:complexType></xsd:element></xsd:sequence></xsd:complexType></xsd:element>
+      <xsd:element name="searchTripsRequest"><xsd:complexType><xsd:sequence><xsd:element name="originId" type="xsd:long"/><xsd:element name="destinationId" type="xsd:long"/><xsd:element name="date" type="xsd:date"/></xsd:sequence></xsd:complexType></xsd:element>
+      <xsd:element name="searchTripsResponse"><xsd:complexType><xsd:sequence><xsd:element name="trips"><xsd:complexType><xsd:sequence><xsd:element name="tripResult" minOccurs="0" maxOccurs="unbounded"><xsd:complexType><xsd:sequence><xsd:element name="trip"><xsd:complexType><xsd:sequence><xsd:element name="status" type="xsd:string"/><xsd:element name="id" type="xsd:long"/><xsd:element name="routeId" type="xsd:long"/><xsd:element name="trainId" type="xsd:long"/><xsd:element name="departure" type="xsd:dateTime"/><xsd:element name="arrival" type="xsd:dateTime"/></xsd:sequence></xsd:complexType></xsd:element><xsd:element name="tickets" type="tns:TicketList"/></xsd:sequence></xsd:complexType></xsd:element></xsd:sequence></xsd:complexType></xsd:element></xsd:sequence></xsd:complexType></xsd:element>
+      <xsd:element name="publishTripTicketsRequest"><xsd:complexType><xsd:sequence><xsd:element name="tripId" type="xsd:long"/></xsd:sequence></xsd:complexType></xsd:element>
+      <xsd:element name="publishTripTicketsResponse"><xsd:complexType><xsd:sequence><xsd:element name="tickets" type="tns:TicketList"/></xsd:sequence></xsd:complexType></xsd:element>
+    </xsd:schema>
+  </wsdl:types>
+
+  <wsdl:message name="getTicketTypesRequest"><wsdl:part name="parameters" element="tns:getTicketTypesRequest"/></wsdl:message>
+  <wsdl:message name="getTicketTypesResponse"><wsdl:part name="parameters" element="tns:getTicketTypesResponse"/></wsdl:message>
+  <wsdl:message name="getTicketByIdRequest"><wsdl:part name="parameters" element="tns:getTicketByIdRequest"/></wsdl:message>
+  <wsdl:message name="getTicketByIdResponse"><wsdl:part name="parameters" element="tns:getTicketByIdResponse"/></wsdl:message>
+  <wsdl:message name="getTicketsByTripAndCarriageRequest"><wsdl:part name="parameters" element="tns:getTicketsByTripAndCarriageRequest"/></wsdl:message>
+  <wsdl:message name="getTicketsByTripAndCarriageResponse"><wsdl:part name="parameters" element="tns:getTicketsByTripAndCarriageResponse"/></wsdl:message>
+  <wsdl:message name="getTicketsBulkRequest"><wsdl:part name="parameters" element="tns:getTicketsBulkRequest"/></wsdl:message>
+  <wsdl:message name="getTicketsBulkResponse"><wsdl:part name="parameters" element="tns:getTicketsBulkResponse"/></wsdl:message>
+  <wsdl:message name="batchCheckTicketsRequest"><wsdl:part name="parameters" element="tns:batchCheckTicketsRequest"/></wsdl:message>
+  <wsdl:message name="batchCheckTicketsResponse"><wsdl:part name="parameters" element="tns:batchCheckTicketsResponse"/></wsdl:message>
+  <wsdl:message name="searchTripsRequest"><wsdl:part name="parameters" element="tns:searchTripsRequest"/></wsdl:message>
+  <wsdl:message name="searchTripsResponse"><wsdl:part name="parameters" element="tns:searchTripsResponse"/></wsdl:message>
+  <wsdl:message name="publishTripTicketsRequest"><wsdl:part name="parameters" element="tns:publishTripTicketsRequest"/></wsdl:message>
+  <wsdl:message name="publishTripTicketsResponse"><wsdl:part name="parameters" element="tns:publishTripTicketsResponse"/></wsdl:message>
+  <wsdl:portType name="TicketsPortType">
+    <wsdl:operation name="getTicketTypes"><wsdl:input message="tns:getTicketTypesRequest"/><wsdl:output message="tns:getTicketTypesResponse"/></wsdl:operation>
+    <wsdl:operation name="getTicketById"><wsdl:input message="tns:getTicketByIdRequest"/><wsdl:output message="tns:getTicketByIdResponse"/></wsdl:operation>
+    <wsdl:operation name="getTicketsByTripAndCarriage"><wsdl:input message="tns:getTicketsByTripAndCarriageRequest"/><wsdl:output message="tns:getTicketsByTripAndCarriageResponse"/></wsdl:operation>
+    <wsdl:operation name="getTicketsBulk"><wsdl:input message="tns:getTicketsBulkRequest"/><wsdl:output message="tns:getTicketsBulkResponse"/></wsdl:operation>
+    <wsdl:operation name="batchCheckTickets"><wsdl:input message="tns:batchCheckTicketsRequest"/><wsdl:output message="tns:batchCheckTicketsResponse"/></wsdl:operation>
+    <wsdl:operation name="searchTrips"><wsdl:input message="tns:searchTripsRequest"/><wsdl:output message="tns:searchTripsResponse"/></wsdl:operation>
+    <wsdl:operation name="publishTripTickets"><wsdl:input message="tns:publishTripTicketsRequest"/><wsdl:output message="tns:publishTripTicketsResponse"/></wsdl:operation>
+  </wsdl:portType>
+  <wsdl:binding name="TicketsSoap11Binding" type="tns:TicketsPortType">
+    <soap:binding transport="http://schemas.xmlsoap.org/soap/http" style="document"/>
+    <wsdl:operation name="getTicketTypes"><soap:operation soapAction="urn:railbooking:tickets:v1/getTicketTypes"/><wsdl:input><soap:body use="literal"/></wsdl:input><wsdl:output><soap:body use="literal"/></wsdl:output></wsdl:operation>
+    <wsdl:operation name="getTicketById"><soap:operation soapAction="urn:railbooking:tickets:v1/getTicketById"/><wsdl:input><soap:body use="literal"/></wsdl:input><wsdl:output><soap:body use="literal"/></wsdl:output></wsdl:operation>
+    <wsdl:operation name="getTicketsByTripAndCarriage"><soap:operation soapAction="urn:railbooking:tickets:v1/getTicketsByTripAndCarriage"/><wsdl:input><soap:body use="literal"/></wsdl:input><wsdl:output><soap:body use="literal"/></wsdl:output></wsdl:operation>
+    <wsdl:operation name="getTicketsBulk"><soap:operation soapAction="urn:railbooking:tickets:v1/getTicketsBulk"/><wsdl:input><soap:body use="literal"/></wsdl:input><wsdl:output><soap:body use="literal"/></wsdl:output></wsdl:operation>
+    <wsdl:operation name="batchCheckTickets"><soap:operation soapAction="urn:railbooking:tickets:v1/batchCheckTickets"/><wsdl:input><soap:body use="literal"/></wsdl:input><wsdl:output><soap:body use="literal"/></wsdl:output></wsdl:operation>
+    <wsdl:operation name="searchTrips"><soap:operation soapAction="urn:railbooking:tickets:v1/searchTrips"/><wsdl:input><soap:body use="literal"/></wsdl:input><wsdl:output><soap:body use="literal"/></wsdl:output></wsdl:operation>
+    <wsdl:operation name="publishTripTickets"><soap:operation soapAction="urn:railbooking:tickets:v1/publishTripTickets"/><wsdl:input><soap:body use="literal"/></wsdl:input><wsdl:output><soap:body use="literal"/></wsdl:output></wsdl:operation>
+  </wsdl:binding>
+  <wsdl:service name="TicketsService"><wsdl:port name="TicketsSoap11Port" binding="tns:TicketsSoap11Binding"><soap:address location="http://localhost:8080/ticket-service-v1.0.0/ws/tickets"/></wsdl:port></wsdl:service>
+</wsdl:definitions>

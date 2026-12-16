@@ -1,0 +1,13 @@
+{
+  "durable_name": "BOOKING_CANCELLATIONS",
+  "name": "BOOKING_CANCELLATIONS",
+  "description": "Durable pull consumer for BookingCancelled commands",
+  "deliver_policy": "all",
+  "ack_policy": "explicit",
+  "ack_wait": 30000000000,
+  "max_deliver": -1,
+  "filter_subject": "railway.orders.booking.cancel.requested",
+  "replay_policy": "instant",
+  "max_ack_pending": 1000,
+  "max_waiting": 512
+}

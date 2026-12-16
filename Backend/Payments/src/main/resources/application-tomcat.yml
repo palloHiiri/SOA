@@ -1,0 +1,7 @@
+spring:
+  cloud:
+    consul:
+      discovery:
+        metadata:
+          contextPath: /payments-service-v1.0.0
+        health-check-path: /payments-service-v1.0.0/actuator/health/readiness

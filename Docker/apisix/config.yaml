@@ -1,0 +1,60 @@
+
+apisix:
+  extra_lua_path: "/opt/railway/apisix/?.lua"
+  node_listen: 9080
+  enable_ipv6: false
+  enable_control: true
+  enable_dev_mode: false
+  proxy_mode: http
+  enable_server_tokens: false
+  ssl:
+    enable: true
+
+nginx_config:
+  error_log: /dev/stderr
+  error_log_level: warn
+  access_log: /dev/stdout
+  access_log_format: '$remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent "$http_referer" "$http_user_agent"'
+  access_log_format_escape: default
+
+discovery:
+  consul:
+    servers:
+      - "http://consul:8500"
+    timeout:
+      connect: 2000
+      read: 2000
+      wait: 60
+
+deployment:
+  role: traditional
+  role_traditional:
+    config_provider: etcd
+  admin:
+    enable_admin_ui: true
+    allow_admin:
+      - 0.0.0.0/0
+    admin_listen:
+      ip: 0.0.0.0
+      port: 9180
+    admin_key:
+      - name: admin
+        key: ${{APISIX_ADMIN_KEY}}
+        role: admin
+  etcd:
+    host:
+      - "http://etcd:2379"
+    prefix: "/apisix"
+    timeout: 30
+
+plugin_attr:
+  prometheus:
+    export_addr:
+      ip: 0.0.0.0
+      port: 9091
+
+plugins:
+  - openid-connect
+  - proxy-rewrite
+  - prometheus
+  - consul-context-path

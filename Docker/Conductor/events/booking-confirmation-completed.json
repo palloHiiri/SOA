@@ -1,0 +1,21 @@
+{
+  "name": "booking_confirmation_completed_to_conductor",
+  "event": "jsm:booking.orders.booking.confirmation.completed",
+  "condition": "$.eventType == 'BookingConfirmationCompleted'",
+  "actions": [
+    {
+      "action": "complete_task",
+      "complete_task": {
+        "workflowId": "${workflowId}",
+        "taskRefName": "${taskRefName}",
+        "output": {
+          "orderId": "${payload.orderId}",
+          "success": "${payload.success}",
+          "ticketIds": "${payload.ticketIds}",
+          "reason": "${payload.reason}"
+        }
+      }
+    }
+  ],
+  "active": true
+}

@@ -1,0 +1,155 @@
+{
+  "name": "ticket_purchase_compensation",
+  "description": "Reverse the incomplete purchase Saga in dependency order.",
+  "version": 1,
+  "schemaVersion": 2,
+  "ownerApp": "railbooking",
+  "ownerEmail": "railbooking@example.local",
+  "inputParameters": [
+    "orderId",
+    "ticketIds",
+    "paymentCancelEventId",
+    "bookingCancelEventId"
+  ],
+  "tasks": [
+    {
+      "name": "orders_start_cancellation",
+      "taskReferenceName": "orders_start_cancellation",
+      "type": "HTTP",
+      "inputParameters": {
+        "http_request": {
+          "uri": "http://tomcat:8080/orders-service-v1.0.0/internal/api/v1/orders/${workflow.input.orderId}/start-cancellation",
+          "method": "POST",
+          "headers": {
+            "X-Conductor-Internal-Key": "__ORDERS_CONDUCTOR_API_KEY__",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "reason": "PURCHASE_SAGA_FAILED"
+          }
+        }
+      },
+      "retryCount": 1000,
+      "retryLogic": "EXPONENTIAL_BACKOFF",
+      "retryDelaySeconds": 10,
+      "timeoutSeconds": 60,
+      "timeoutPolicy": "RETRY"
+    },
+    {
+      "name": "compensation_required",
+      "taskReferenceName": "compensation_required",
+      "type": "SWITCH",
+      "decisionCases": {
+        "true": [
+          {
+            "name": "cancel_payment_session",
+            "taskReferenceName": "cancel_payment_session",
+            "type": "EVENT",
+            "sink": "jsm:orders.payments.session.cancel.requested",
+            "inputParameters": {
+              "eventId": "${workflow.input.paymentCancelEventId}",
+              "eventType": "CancelPaymentSession",
+              "schemaVersion": 1,
+              "correlationId": "${workflow.input.orderId}",
+              "workflowInstanceId": "${workflow.workflowId}",
+              "payload": {
+                "orderId": "${workflow.input.orderId}",
+                "taskRefName": "cancel_payment_session"
+              }
+            },
+            "asyncComplete": true,
+            "retryCount": 1000
+          },
+          {
+            "name": "cancel_booking",
+            "taskReferenceName": "cancel_booking",
+            "type": "EVENT",
+            "sink": "jsm:orders.booking.cancel.requested",
+            "inputParameters": {
+              "eventId": "${workflow.input.bookingCancelEventId}",
+              "eventType": "BookingCancelled",
+              "schemaVersion": 1,
+              "correlationId": "${workflow.input.orderId}",
+              "workflowInstanceId": "${workflow.workflowId}",
+              "payload": {
+                "orderId": "${workflow.input.orderId}",
+                "ticketIds": "${workflow.input.ticketIds}",
+                "taskRefName": "cancel_booking"
+              }
+            },
+            "asyncComplete": true,
+            "retryCount": 1000
+          },
+          {
+            "name": "orders_restore_cart",
+            "taskReferenceName": "orders_restore_cart",
+            "type": "HTTP",
+            "inputParameters": {
+              "http_request": {
+                "uri": "http://tomcat:8080/orders-service-v1.0.0/internal/api/v1/orders/${workflow.input.orderId}/restore-cart",
+                "method": "POST",
+                "headers": {
+                  "X-Conductor-Internal-Key": "__ORDERS_CONDUCTOR_API_KEY__"
+                }
+              }
+            },
+            "retryCount": 1000,
+            "retryLogic": "EXPONENTIAL_BACKOFF",
+            "retryDelaySeconds": 10,
+            "timeoutSeconds": 60,
+            "timeoutPolicy": "RETRY"
+          },
+          {
+            "name": "orders_finish_failure",
+            "taskReferenceName": "orders_finish_failure",
+            "type": "HTTP",
+            "inputParameters": {
+              "http_request": {
+                "uri": "http://tomcat:8080/orders-service-v1.0.0/internal/api/v1/orders/${workflow.input.orderId}/finish-failure",
+                "method": "POST",
+                "headers": {
+                  "X-Conductor-Internal-Key": "__ORDERS_CONDUCTOR_API_KEY__"
+                }
+              }
+            },
+            "retryCount": 1000,
+            "retryLogic": "EXPONENTIAL_BACKOFF",
+            "retryDelaySeconds": 10,
+            "timeoutSeconds": 60,
+            "timeoutPolicy": "RETRY"
+          }
+        ],
+        "false": [
+          {
+            "name": "purchase_already_committed",
+            "taskReferenceName": "purchase_already_committed",
+            "type": "TERMINATE",
+            "inputParameters": {
+              "terminationStatus": "COMPLETED",
+              "terminationReason": "Purchase commit point was already reached; compensation was skipped"
+            }
+          }
+        ]
+      },
+      "defaultCase": [
+        {
+          "name": "compensation_state_unknown",
+          "taskReferenceName": "compensation_state_unknown",
+          "type": "TERMINATE",
+          "inputParameters": {
+            "terminationStatus": "FAILED",
+            "terminationReason": "Could not determine whether purchase compensation is required"
+          }
+        }
+      ],
+      "inputParameters": {
+        "decisionValue": "${orders_start_cancellation.output.response.body.compensationRequired}"
+      },
+      "evaluatorType": "value-param",
+      "expression": "decisionValue"
+    }
+  ],
+  "outputParameters": {
+    "orderId": "${workflow.input.orderId}"
+  }
+}

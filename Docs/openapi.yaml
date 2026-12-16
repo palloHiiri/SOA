@@ -1,0 +1,329 @@
+openapi: 3.1.0
+info:
+  title: Rail Booking Client Service API
+  version: 1.0.0
+  description: >-
+    API for the authenticated client's profile, passengers, passenger documents,
+    benefit/document reference data, and client cart. Protected operations are
+    scoped to the current JWT subject. Document data is validated against the
+    JSON Schema returned by the document type reference endpoint.
+servers:
+  - url: http://localhost:8082/client-service-v1.0.0
+    description: Direct Tomcat WAR deployment
+  - url: http://localhost:9080/client-service-v1.0.0
+    description: APISIX gateway (route configuration required)
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/clients/me:
+    post:
+      operationId: createCurrentClient
+      summary: Create or retrieve the current client's profile
+      responses:
+        '201':
+          description: Profile exists or was created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Client'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    get:
+      operationId: getCurrentClient
+      summary: Get the current client's profile
+      responses:
+        '200':
+          description: Client profile
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Client'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    patch:
+      operationId: updateCurrentClient
+      summary: Update mutable client profile fields
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PatchClientRequest'}
+      responses:
+        '200':
+          description: Updated profile
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Client'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/clients/me/passengers:
+    get:
+      operationId: listPassengers
+      summary: List passengers owned by the current client
+      responses:
+        '200':
+          description: Passengers
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Passenger'}}
+    post:
+      operationId: createPassenger
+      summary: Create a passenger and its document atomically
+      description: Document JSON is validated against the immutable document type schema before the write transaction.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreatePassengerRequest'}
+      responses:
+        '201':
+          description: Passenger created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Passenger'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+  /api/v1/clients/me/passengers/{passengerId}:
+    parameters:
+      - $ref: '#/components/parameters/PassengerId'
+    get:
+      operationId: getPassenger
+      summary: Get a passenger owned by the current client
+      responses:
+        '200':
+          description: Passenger
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Passenger'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      operationId: updatePassenger
+      summary: Update a passenger
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PatchPassengerRequest'}
+      responses:
+        '200':
+          description: Updated passenger
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Passenger'}
+    delete:
+      operationId: deletePassenger
+      summary: Delete a passenger and dependent local data
+      responses:
+        '204': {description: Deleted}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/clients/me/passengers/{passengerId}/document:
+    parameters:
+      - $ref: '#/components/parameters/PassengerId'
+    get:
+      operationId: getPassengerDocument
+      summary: Get the passenger's current document
+      responses:
+        '200':
+          description: Document
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PassengerDocument'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      operationId: replacePassengerDocument
+      summary: Replace the current document without version history
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PassengerDocumentRequest'}
+      responses:
+        '200':
+          description: Document replaced
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PassengerDocument'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+  /api/v1/document-types:
+    get:
+      operationId: listDocumentTypes
+      security: []
+      summary: List document type metadata
+      responses:
+        '200':
+          description: Document types
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/DocumentType'}}
+  /api/v1/benefit-types:
+    get:
+      operationId: listBenefitTypes
+      security: []
+      summary: List active benefit types
+      responses:
+        '200':
+          description: Benefit types
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/BenefitType'}}
+  /api/v1/clients/me/cart:
+    get:
+      operationId: getClientCart
+      summary: Get the current client's cart
+      responses:
+        '200':
+          description: Cart items
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/CartItem'}}
+  /api/v1/clients/me/cart/items:
+    post:
+      operationId: addCartItem
+      summary: Add a ticket/passenger pair to the cart
+      description: Checks ticket availability through Booking Service but does not reserve the ticket.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AddCartItemRequest'}
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CartItem'}
+        '409':
+          description: Duplicate cart item or ticket unavailable
+  /api/v1/clients/me/cart/items/{cartItemId}:
+    delete:
+      operationId: deleteCartItem
+      summary: Remove a cart item owned by the current client
+      parameters:
+        - name: cartItemId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '204': {description: Removed}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /actuator/health:
+    get:
+      security: []
+      summary: Application health
+      responses:
+        '200': {description: Health status}
+  /actuator/health/liveness:
+    get:
+      security: []
+      summary: Liveness probe
+      responses:
+        '200': {description: Alive}
+  /actuator/health/readiness:
+    get:
+      security: []
+      summary: Readiness probe
+      responses:
+        '200': {description: Ready}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    PassengerId:
+      name: passengerId
+      in: path
+      required: true
+      schema: {type: integer, format: int64}
+  responses:
+    BadRequest:
+      description: Validation error
+    Unauthorized:
+      description: Missing or invalid access token
+    Forbidden:
+      description: Required realm role is missing
+    NotFound:
+      description: Resource not found for the current client
+  schemas:
+    Client:
+      type: object
+      properties:
+        id: {type: integer, format: int64}
+        phone: {type: [string, 'null'], maxLength: 32}
+        createdAt: {type: [string, 'null'], format: date-time}
+        updatedAt: {type: [string, 'null'], format: date-time}
+      required: [id]
+    PatchClientRequest:
+      type: object
+      properties:
+        phone: {type: [string, 'null'], maxLength: 32}
+    Passenger:
+      type: object
+      properties:
+        id: {type: integer, format: int64}
+        firstName: {type: string, maxLength: 100}
+        lastName: {type: string, maxLength: 100}
+        hasNoPatronymic: {type: boolean}
+        patronymic: {type: [string, 'null'], maxLength: 100}
+        dateOfBirth: {type: string, format: date}
+        benefitId: {type: [integer, 'null']}
+      required: [id, firstName, lastName, hasNoPatronymic, dateOfBirth]
+    CreatePassengerRequest:
+      allOf:
+        - {$ref: '#/components/schemas/PatchPassengerRequest'}
+        - type: object
+          required: [firstName, lastName, hasNoPatronymic, dateOfBirth, document]
+          properties:
+            document: {$ref: '#/components/schemas/PassengerDocumentRequest'}
+    PatchPassengerRequest:
+      type: object
+      properties:
+        firstName: {type: string, maxLength: 100}
+        lastName: {type: string, maxLength: 100}
+        hasNoPatronymic: {type: boolean}
+        patronymic: {type: [string, 'null'], maxLength: 100}
+        dateOfBirth: {type: string, format: date}
+        benefitId: {type: integer}
+        clearBenefit: {type: boolean, default: false}
+    PassengerDocumentRequest:
+      type: object
+      required: [documentTypeId, documentData]
+      properties:
+        documentTypeId: {type: integer}
+        documentData: {type: object, additionalProperties: true}
+    PassengerDocument:
+      type: object
+      properties:
+        documentTypeId: {type: integer}
+        documentData: {type: object, additionalProperties: true}
+      required: [documentTypeId, documentData]
+    DocumentType:
+      type: object
+      properties:
+        id: {type: integer}
+        code: {type: string}
+        name: {type: string}
+        schema:
+          type: object
+          description: JSON Schema Draft 2020-12 used to validate documentData.
+          additionalProperties: true
+      required: [id, code, name, schema]
+    BenefitType:
+      type: object
+      properties:
+        id: {type: integer}
+        code: {type: string}
+        name: {type: string}
+        description: {type: [string, 'null']}
+      required: [id, code, name]
+    AddCartItemRequest:
+      type: object
+      required: [ticketId, passengerId]
+      properties:
+        ticketId: {type: string, format: uuid}
+        passengerId: {type: integer, format: int64}
+    CartItem:
+      type: object
+      properties:
+        cartItemId: {type: string, format: uuid}
+        ticketId: {type: string, format: uuid}
+        passengerId: {type: integer, format: int64}
+        createdAt: {type: string, format: date-time}
+      required: [cartItemId, ticketId, passengerId]

@@ -1,0 +1,151 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<mule xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:http="http://www.mulesoft.org/schema/mule/http" xmlns:java="http://www.mulesoft.org/schema/mule/java" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="         http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd         http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd         http://www.mulesoft.org/schema/mule/java http://www.mulesoft.org/schema/mule/java/current/mule-java.xsd ">
+
+    <http:listener-config name="REST_Listener">
+        <http:listener-connection host="0.0.0.0" port="8081" />
+    </http:listener-config>
+
+    <flow name="health-flow">
+        <http:listener config-ref="REST_Listener" path="/health" allowedMethods="GET" />
+        <set-payload value="OK" mimeType="text/plain" />
+    </flow>
+
+    <flow name="tickets-openapi-flow">
+        <http:listener config-ref="REST_Listener" path="/v3/api-docs" allowedMethods="GET,OPTIONS">
+            <http:response statusCode="200">
+                <http:headers>#[{
+                    'Access-Control-Allow-Origin': '*',
+                    'Access-Control-Allow-Methods': 'GET, OPTIONS',
+                    'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+                }]</http:headers>
+            </http:response>
+        </http:listener>
+        <set-payload value="#[readUrl('classpath://openapi.json', 'application/json')]" mimeType="application/json" />
+        <set-payload value="#[payload ++ {servers: [{url: p('env.APISIX_PUBLIC_URL') default 'http://localhost:9080'}]}]" mimeType="application/json" />
+    </flow>
+
+    <flow name="tickets-types-rest-flow">
+        <http:listener config-ref="REST_Listener" path="/api/v1/tickets/ticket-types" allowedMethods="GET">
+            <http:response statusCode="#[vars.responseStatus default 200]" />
+            <http:error-response statusCode="#[vars.responseStatus default 500]"><http:body>#[payload]</http:body></http:error-response>
+        </http:listener>
+        <set-variable variableName="operation" value="getTicketTypes" />
+        <flow-ref name="tickets-rest-adapter" />
+    </flow>
+
+    <flow name="tickets-bulk-rest-flow">
+        <http:listener config-ref="REST_Listener" path="/api/v1/tickets/bulk" allowedMethods="POST">
+            <http:response statusCode="#[vars.responseStatus default 200]" />
+            <http:error-response statusCode="#[vars.responseStatus default 500]"><http:body>#[payload]</http:body></http:error-response>
+        </http:listener>
+        <set-variable variableName="operation" value="getTicketsBulk" />
+        <flow-ref name="tickets-rest-adapter" />
+    </flow>
+
+    <flow name="tickets-batch-check-rest-flow">
+        <http:listener config-ref="REST_Listener" path="/api/v1/tickets/batch-check" allowedMethods="POST">
+            <http:response statusCode="#[vars.responseStatus default 200]" />
+            <http:error-response statusCode="#[vars.responseStatus default 500]"><http:body>#[payload]</http:body></http:error-response>
+        </http:listener>
+        <set-variable variableName="operation" value="batchCheckTickets" />
+        <flow-ref name="tickets-rest-adapter" />
+    </flow>
+
+    <flow name="tickets-search-rest-flow">
+        <http:listener config-ref="REST_Listener" path="/api/v1/tickets/search" allowedMethods="GET">
+            <http:response statusCode="#[vars.responseStatus default 200]" />
+            <http:error-response statusCode="#[vars.responseStatus default 500]"><http:body>#[payload]</http:body></http:error-response>
+        </http:listener>
+        <set-variable variableName="operation" value="searchTrips" />
+        <flow-ref name="tickets-rest-adapter" />
+    </flow>
+
+    <flow name="tickets-publish-rest-flow">
+        <http:listener config-ref="REST_Listener" path="/api/v1/tickets/trips/{tripId}/publish" allowedMethods="POST">
+            <http:response statusCode="#[vars.responseStatus default 200]" />
+            <http:error-response statusCode="#[vars.responseStatus default 500]"><http:body>#[payload]</http:body></http:error-response>
+        </http:listener>
+        <set-variable variableName="operation" value="publishTripTickets" />
+        <flow-ref name="tickets-rest-adapter" />
+    </flow>
+
+    <flow name="tickets-by-id-rest-flow">
+        <http:listener config-ref="REST_Listener" path="/api/v1/tickets/{ticketId}" allowedMethods="GET">
+            <http:response statusCode="#[vars.responseStatus default 200]" />
+            <http:error-response statusCode="#[vars.responseStatus default 500]"><http:body>#[payload]</http:body></http:error-response>
+        </http:listener>
+        <set-variable variableName="operation" value="getTicketById" />
+        <flow-ref name="tickets-rest-adapter" />
+    </flow>
+
+    <flow name="tickets-collection-rest-flow">
+        <http:listener config-ref="REST_Listener" path="/api/v1/tickets" allowedMethods="GET">
+            <http:response statusCode="#[vars.responseStatus default 200]" />
+            <http:error-response statusCode="#[vars.responseStatus default 500]"><http:body>#[payload]</http:body></http:error-response>
+        </http:listener>
+        <set-variable variableName="operation" value="getTicketsByTripAndCarriage" />
+        <flow-ref name="tickets-rest-adapter" />
+    </flow>
+
+    <sub-flow name="tickets-rest-adapter">
+        <set-variable variableName="requestAuthorization" value="#[attributes.headers.authorization default '']" />
+        <set-variable variableName="requestQueryParams" value="#[attributes.queryParams default {}]" />
+        <set-variable variableName="requestUriParams" value="#[attributes.uriParams default {}]" />
+        <!-- The HTTP listener already deserializes application/json into a DataWeave Object.
+             Keep that Object as-is; only call read() when a caller supplied raw JSON text/binary. -->
+        <set-variable variableName="requestBody" value="#[
+            if (vars.operation == 'getTicketsBulk' or vars.operation == 'batchCheckTickets')
+                if (payload is Object) payload
+                else if (payload is String or payload is Binary) read(payload, 'application/json')
+                else {}
+            else {}
+        ]" />
+        <choice>
+            <when expression="#[(vars.operation == 'getTicketsBulk' or vars.operation == 'batchCheckTickets') and (!(vars.requestBody.ticketIds is Array) or isEmpty(vars.requestBody.ticketIds))]">
+                <set-variable variableName="responseStatus" value="400" />
+                <set-payload value="#[write({message: 'ticketIds must be a non-empty array'}, 'application/json')]" mimeType="application/json" />
+            </when>
+            <when expression="#[vars.operation == 'getTicketsByTripAndCarriage' and (isEmpty(attributes.queryParams.tripId default '') or isEmpty(attributes.queryParams.carriageId default ''))]">
+                <set-variable variableName="responseStatus" value="400" />
+                <set-payload value="#[write({message: 'Missing query parameter tripId or carriageId'}, 'application/json')]" mimeType="application/json" />
+            </when>
+            <when expression="#[vars.operation == 'searchTrips' and (isEmpty(attributes.queryParams.originId default '') or isEmpty(attributes.queryParams.destinationId default '') or isEmpty(attributes.queryParams.date default ''))]">
+                <set-variable variableName="responseStatus" value="400" />
+                <set-payload value="#[write({message: 'Missing required search query parameter'}, 'application/json')]" mimeType="application/json" />
+            </when>
+            <otherwise>
+                <try>
+                    <java:invoke-static class="com.fuzis.railbooking.integration.ConsulServiceResolver" method="resolveEndpoint()" />
+                    <set-variable variableName="soapEndpoint" value="#[payload]" />
+<set-payload value="#[%dw 2.0&#10;output application/xml&#10;ns soap http://schemas.xmlsoap.org/soap/envelope/&#10;ns tns urn:railbooking:tickets:v1&#10;var q = vars.requestQueryParams default {}&#10;var b = vars.requestBody default {}&#10;var ids =&#10;    if (vars.operation == &quot;getTicketsBulk&quot; or vars.operation == &quot;batchCheckTickets&quot;)&#10;        (b.ticketIds default []) map ((id) -&gt; { tns#ticketId: id as String })&#10;    else&#10;        []&#10;var requestBody =&#10;    if (vars.operation == &quot;getTicketTypes&quot;) { tns#getTicketTypesRequest: {} }&#10;    else if (vars.operation == &quot;getTicketById&quot;) { tns#getTicketByIdRequest: { tns#ticketId: vars.requestUriParams.ticketId } }&#10;    else if (vars.operation == &quot;getTicketsByTripAndCarriage&quot;)&#10;        { tns#getTicketsByTripAndCarriageRequest:&#10;            {&#10;                tns#tripId: q.tripId,&#10;                tns#carriageId: q.carriageId&#10;            } ++ (if (!isEmpty(q.carriageSeatId default &quot;&quot;)) { tns#carriageSeatId: q.carriageSeatId } else {})&#10;        }&#10;    else if (vars.operation == &quot;getTicketsBulk&quot;)&#10;        { tns#getTicketsBulkRequest: { tns#ticketIds: ids } }&#10;    else if (vars.operation == &quot;batchCheckTickets&quot;)&#10;        { tns#batchCheckTicketsRequest: { tns#ticketIds: ids } }&#10;    else if (vars.operation == &quot;searchTrips&quot;)&#10;        { tns#searchTripsRequest:&#10;            {&#10;                tns#originId: q.originId,&#10;                tns#destinationId: q.destinationId,&#10;                tns#date: q.date&#10;            }&#10;        }&#10;    else&#10;        { tns#publishTripTicketsRequest: { tns#tripId: vars.requestUriParams.tripId } }&#10;---&#10;{&#10;    soap#Envelope: {&#10;        soap#Body: requestBody&#10;    }&#10;}]" mimeType="application/xml" />
+                    <http:request method="POST" url="#[vars.soapEndpoint]" responseTimeout="25000">
+                        <http:headers>#[{
+                            'Content-Type': 'text/xml; charset=UTF-8',
+                            'Accept': 'text/xml',
+                            'SOAPAction': '"urn:railbooking:tickets:v1/' ++ vars.operation ++ '"'
+                        } ++ (if (!isEmpty(vars.requestAuthorization default '')) {
+                            'Authorization': vars.requestAuthorization
+                        } else {})]</http:headers>
+                    </http:request>
+                    <set-variable variableName="soapStatus" value="#[attributes.statusCode]" />
+<set-payload value="#[%dw 2.0&#10;output application/json&#10;ns soap http://schemas.xmlsoap.org/soap/envelope/&#10;ns tns urn:railbooking:tickets:v1&#10;var document = payload&#10;var operationResponse = ((document.soap#Envelope.soap#Body) pluck ((value, key, index) -&gt; value))[0]&#10;&#10;// XML readers return a single child as an Object and repeated children as an Array.&#10;// Normalize both shapes so REST collections always remain JSON arrays.&#10;fun asArray(value) =&#10;    if (value == null) []&#10;    else if (value is Array) value&#10;    else [value]&#10;&#10;fun ticket(item) = {&#10;    ticketId: item.tns#ticketId,&#10;    tripId: item.tns#tripId as Number,&#10;    carriageId: item.tns#carriageId as Number,&#10;    carriageSeatId: item.tns#carriageSeatId as Number,&#10;    ticketType: {&#10;        ticketTypeId: item.tns#ticketType.tns#ticketTypeId as Number,&#10;        code: item.tns#ticketType.tns#code,&#10;        name: item.tns#ticketType.tns#name&#10;    }&#10;} ++ (if (item.tns#createdAt?) { createdAt: item.tns#createdAt } else {})&#10;---&#10;if (vars.operation == &quot;getTicketTypes&quot;)&#10;    asArray(operationResponse.tns#ticketTypes.tns#ticketType) map ((item) -&gt; {&#10;        ticketTypeId: item.tns#ticketTypeId as Number,&#10;        code: item.tns#code,&#10;        name: item.tns#name&#10;    })&#10;else if (vars.operation == &quot;getTicketById&quot;)&#10;    ticket(operationResponse.tns#ticket)&#10;else if (vars.operation == &quot;getTicketsByTripAndCarriage&quot;) do {&#10;    var items = asArray(operationResponse.tns#tickets.tns#ticket) map ((item) -&gt; ticket(item))&#10;    ---&#10;    if (!isEmpty(vars.requestQueryParams.carriageSeatId default &quot;&quot;)) (items[0] default null) else items&#10;}&#10;else if (vars.operation == &quot;getTicketsBulk&quot;)&#10;    {&#10;        tickets: asArray(operationResponse.tns#tickets.tns#ticket) map ((item) -&gt; {&#10;            ticketId: item.tns#ticketId,&#10;            carriageId: item.tns#carriageId as Number,&#10;            ticketTypeCode: item.tns#ticketTypeCode,&#10;            tripId: item.tns#tripId as Number,&#10;            carriageSeatId: item.tns#carriageSeatId as Number,&#10;            ticketTypeName: item.tns#ticketTypeName&#10;        })&#10;    }&#10;else if (vars.operation == &quot;batchCheckTickets&quot;)&#10;    {&#10;        existingTicketIds: asArray(operationResponse.tns#existingTicketIds.tns#ticketId)&#10;    }&#10;else if (vars.operation == &quot;searchTrips&quot;)&#10;    asArray(operationResponse.tns#trips.tns#tripResult) map ((item) -&gt; {&#10;        trip: {&#10;            status: item.tns#trip.tns#status,&#10;            id: item.tns#trip.tns#id as Number,&#10;            routeId: item.tns#trip.tns#routeId as Number,&#10;            trainId: item.tns#trip.tns#trainId as Number,&#10;            departure: item.tns#trip.tns#departure,&#10;            arrival: item.tns#trip.tns#arrival&#10;        },&#10;        tickets: asArray(item.tns#tickets.tns#ticket) map ((t) -&gt; ticket(t))&#10;    })&#10;else&#10;    asArray(operationResponse.tns#tickets.tns#ticket) map ((item) -&gt; ticket(item))]" mimeType="application/json" />
+                    <set-variable variableName="responseStatus" value="#[vars.soapStatus]" />
+                    <error-handler>
+                        <on-error-continue type="HTTP:UNAUTHORIZED">
+                            <set-variable variableName="responseStatus" value="401" />
+                            <set-payload value="#[write({message: 'Unauthorized'}, 'application/json')]" mimeType="application/json" />
+                        </on-error-continue>
+                        <on-error-continue type="HTTP:FORBIDDEN">
+                            <set-variable variableName="responseStatus" value="403" />
+                            <set-payload value="#[write({message: 'Forbidden'}, 'application/json')]" mimeType="application/json" />
+                        </on-error-continue>
+                        <on-error-continue type="ANY">
+                            <set-variable variableName="responseStatus" value="502" />
+                            <set-payload value="#[write({message: 'Tickets service is unavailable'}, 'application/json')]" mimeType="application/json" />
+                        </on-error-continue>
+                    </error-handler>
+                </try>
+            </otherwise>
+        </choice>
+    </sub-flow>
+</mule>

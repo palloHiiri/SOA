@@ -1,0 +1,13 @@
+{
+  "durable_name": "NOTIFICATION_DELIVERY_REQUESTS",
+  "name": "NOTIFICATION_DELIVERY_REQUESTS",
+  "description": "Durable pull consumer for ticket delivery commands",
+  "deliver_policy": "all",
+  "ack_policy": "explicit",
+  "ack_wait": 300000000000,
+  "max_deliver": -1,
+  "filter_subject": "railway.orders.notification.delivery.requested",
+  "replay_policy": "instant",
+  "max_ack_pending": 1000,
+  "max_waiting": 512
+}

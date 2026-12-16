@@ -1,0 +1,21 @@
+{
+  "name": "template_fulfillment_completed_to_conductor",
+  "event": "jsm:template.orders.fulfillment.completed",
+  "condition": "$.eventType == 'TemplateFulfillmentCompleted'",
+  "actions": [
+    {
+      "action": "complete_task",
+      "complete_task": {
+        "workflowId": "${workflowId}",
+        "taskRefName": "${taskRefName}",
+        "output": {
+          "orderId": "${payload.orderId}",
+          "success": "${payload.success}",
+          "documentIds": "${payload.documentIds}",
+          "reason": "${payload.reason}"
+        }
+      }
+    }
+  ],
+  "active": true
+}

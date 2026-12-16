@@ -1,0 +1,69 @@
+spring:
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+  application:
+    name: fleet-service
+  datasource:
+    url: ${FLEET_DB_URL:jdbc:postgresql://localhost:5432/fleetdb}
+    username: ${FLEET_DB_USER:fleet_app}
+    password: ${FLEET_DB_PASSWORD:fleet_app}
+    hikari:
+      maximum-pool-size: 3
+      minimum-idle: 1
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  liquibase:
+    enabled: false
+  cloud:
+    consul:
+      host: ${CONSUL_HOST:localhost}
+      port: ${CONSUL_PORT:8500}
+      discovery:
+        enabled: true
+        register: false
+        service-name: ${spring.application.name}
+        instance-id: ${spring.application.name}:${HOSTNAME:${random.uuid}}
+        prefer-ip-address: true
+        health-check-interval: 3s
+        health-check-timeout: 2s
+        health-check-critical-timeout: 120s
+        health-check-path: /actuator/health/readiness
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${OIDC_ISSUER_URI:http://localhost:8081/realms/railbooking}
+          jwk-set-uri: ${OIDC_JWK_SET_URI:http://localhost:8081/realms/railbooking/protocol/openid-connect/certs}
+server:
+  port: ${SERVER_PORT:8080}
+  forward-headers-strategy: framework
+  error:
+    include-message: never
+    include-binding-errors: never
+    include-stacktrace: never
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [fleet-service-v1.0.0] [%thread] %logger{36} - %msg%n"
+

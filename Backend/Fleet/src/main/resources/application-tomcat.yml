@@ -1,0 +1,7 @@
+spring:
+  cloud:
+    consul:
+      discovery:
+        metadata:
+          contextPath: /fleet-service-v1.0.0
+        health-check-path: /fleet-service-v1.0.0/actuator/health/readiness

@@ -1,0 +1,47 @@
+{
+  "name": "openapi-tickets-service",
+  "uri": "/openapi/tickets-service/v3/api-docs",
+  "methods": [
+    "GET",
+    "OPTIONS"
+  ],
+  "priority": 20,
+  "plugins": {
+    "proxy-rewrite": {
+      "uri": "/v3/api-docs"
+    }
+  },
+  "upstream": {
+    "type": "roundrobin",
+    "discovery_type": "consul",
+    "service_name": "tickets-service",
+    "scheme": "http",
+    "checks": {
+      "active": {
+        "type": "http",
+        "timeout": 2,
+        "http_path": "/health",
+        "healthy": {
+          "interval": 5,
+          "successes": 1,
+          "http_statuses": [
+            200
+          ]
+        },
+        "unhealthy": {
+          "interval": 2,
+          "http_failures": 2,
+          "tcp_failures": 2,
+          "timeouts": 2,
+          "http_statuses": [
+            429,
+            500,
+            502,
+            503,
+            504
+          ]
+        }
+      }
+    }
+  }
+}

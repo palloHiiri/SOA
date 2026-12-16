@@ -1,0 +1,13 @@
+{
+  "durable_name": "PAYMENT_SESSION_CANCELLATIONS",
+  "name": "PAYMENT_SESSION_CANCELLATIONS",
+  "description": "Durable pull consumer for payment session cancellation commands",
+  "deliver_policy": "all",
+  "ack_policy": "explicit",
+  "ack_wait": 30000000000,
+  "max_deliver": -1,
+  "filter_subject": "railway.orders.payments.session.cancel.requested",
+  "replay_policy": "instant",
+  "max_ack_pending": 1000,
+  "max_waiting": 512
+}

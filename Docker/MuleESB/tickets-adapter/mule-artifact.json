@@ -1,0 +1,17 @@
+{
+  "minMuleVersion": "4.9.0",
+  "javaSpecificationVersions": [
+    "17"
+  ],
+  "classLoaderModelLoaderDescriptor": {
+    "id": "mule",
+    "attributes": {
+      "exportedPackages": [
+        "com.fuzis.railbooking.integration"
+      ]
+    }
+  },
+  "name": "tickets-adapter",
+  "requiredProduct": "MULE",
+  "runtimeProduct": "MULE"
+}

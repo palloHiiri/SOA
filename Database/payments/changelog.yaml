@@ -1,0 +1,19 @@
+databaseChangeLog:
+  - include:
+      file: v1/001-create-payments-schema.sql
+      relativeToChangelogFile: true
+  - include:
+      file: v1/002-grant-runtime-permissions.sql
+      relativeToChangelogFile: true
+  - include:
+      file: v1/003-add-client-subject.sql
+      relativeToChangelogFile: true
+  - include:
+      file: v1/004-add-workflow-metadata.sql
+      relativeToChangelogFile: true
+  - include:
+      file: v1/005-add-payment-task-reference.sql
+      relativeToChangelogFile: true
+  - include:
+      file: v1/006-add-payment-order-controls.sql
+      relativeToChangelogFile: true

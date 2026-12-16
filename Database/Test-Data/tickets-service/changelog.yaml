@@ -1,0 +1,10 @@
+databaseChangeLog:
+  - include:
+      file: v1/001-insert-ticket-test-data.sql
+      relativeToChangelogFile: true
+  - include:
+      file: v1/002-insert-rating-unmapped-ticket.sql
+      relativeToChangelogFile: true
+  - include:
+      file: v1/003-demo-ticket-inventory.sql
+      relativeToChangelogFile: true

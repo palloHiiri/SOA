@@ -1,0 +1,30 @@
+# syntax=docker/dockerfile:1.7
+FROM maven:3.9-eclipse-temurin-25 AS build
+ARG MAVEN_CENTRAL_URL=https://repo.maven.apache.org/maven2
+RUN apt-get update && apt-get install -y --no-install-recommends fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
+WORKDIR /workspace
+COPY Backend ./Backend
+RUN --mount=type=cache,target=/root/.m2 mvn -B -U -s Backend/maven-settings.xml -f Backend/pom.xml package \
+    && test -s Backend/Orders/target/orders-service-v1.0.0.war \
+    && test -s Backend/Templator/target/templator-service-v1.0.0.war \
+    && test -s Backend/Notification/target/notification-service-v1.0.0.war \
+    && jar tf Backend/Orders/target/orders-service-v1.0.0.war | grep -q 'WEB-INF/classes/com/fuzis/railbooking/orders/OrdersServiceApplication.class' \
+    && jar tf Backend/Templator/target/templator-service-v1.0.0.war | grep -q 'WEB-INF/classes/com/fuzis/railbooking/templator/TemplatorServiceApplication.class' \
+    && jar tf Backend/Notification/target/notification-service-v1.0.0.war | grep -q 'WEB-INF/classes/com/fuzis/railbooking/notification/NotificationServiceApplication.class'
+
+FROM tomcat:10.1-jdk25-temurin
+RUN apt-get update && apt-get install -y --no-install-recommends curl fonts-dejavu-core && rm -rf /var/lib/apt/lists/* && rm -rf /usr/local/tomcat/webapps/*
+RUN sed -i 's/<Host name="localhost"  appBase="webapps"/<Host name="localhost"  appBase="webapps" startStopThreads="10"/' /usr/local/tomcat/conf/server.xml
+COPY --from=build /workspace/Backend/Clients/target/client-service-v1.0.0.war /usr/local/tomcat/webapps/client-service-v1.0.0.war
+COPY --from=build /workspace/Backend/Tickets/target/ticket-service-v1.0.0.war /usr/local/tomcat/webapps/ticket-service-v1.0.0.war
+COPY --from=build /workspace/Backend/Booking/target/booking-service-v1.0.0.war /usr/local/tomcat/webapps/booking-service-v1.0.0.war
+COPY --from=build /workspace/Backend/Rating/target/rating-service-v1.0.0.war /usr/local/tomcat/webapps/rating-service-v1.0.0.war
+COPY --from=build /workspace/Backend/Payments/target/payments-service-v1.0.0.war /usr/local/tomcat/webapps/payments-service-v1.0.0.war
+COPY --from=build /workspace/Backend/Orders/target/orders-service-v1.0.0.war /usr/local/tomcat/webapps/orders-service-v1.0.0.war
+COPY --from=build /workspace/Backend/Templator/target/templator-service-v1.0.0.war /usr/local/tomcat/webapps/templator-service-v1.0.0.war
+COPY --from=build /workspace/Backend/Notification/target/notification-service-v1.0.0.war /usr/local/tomcat/webapps/notification-service-v1.0.0.war
+ENV CATALINA_OPTS="-Xms1g -Xmx3g -Djava.security.egd=file:/dev/./urandom"
+EXPOSE 8080
+
+COPY --from=build /workspace/Backend/Fleet/target/fleet-service-v1.0.0.war /usr/local/tomcat/webapps/fleet-service-v1.0.0.war
+COPY --from=build /workspace/Backend/Schedule/target/schedule-service-v1.0.0.war /usr/local/tomcat/webapps/schedule-service-v1.0.0.war

@@ -1,0 +1,16 @@
+FROM maven:3.9-eclipse-temurin-25 AS build
+ARG MAVEN_CENTRAL_URL=https://repo.maven.apache.org/maven2
+ENV MAVEN_CENTRAL_URL=$MAVEN_CENTRAL_URL
+WORKDIR /workspace
+COPY Backend/maven-settings.xml ./Backend/maven-settings.xml
+COPY Backend/Common ./Backend/Common
+RUN --mount=type=cache,target=/root/.m2 mvn -B -s Backend/maven-settings.xml -f Backend/Common/pom.xml -DskipTests install
+COPY Backend/Booking ./Backend/Booking
+RUN --mount=type=cache,target=/root/.m2 mvn -B -s Backend/maven-settings.xml -f Backend/Booking/pom-jar.xml -DskipTests package
+
+FROM eclipse-temurin:25-jre
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY --from=build /workspace/Backend/Booking/target/booking-service-v1.0.0.jar app.jar
+EXPOSE 8080
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "/app/app.jar"]

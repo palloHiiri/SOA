@@ -1,0 +1,9 @@
+# Optional test-runtime overlay. Business timeouts and lock duration stay unchanged.
+services:
+  tomcat:
+    environment:
+      BOOKING_SCHEDULER_INBOX_INTERVAL: 1s
+      BOOKING_SCHEDULER_OUTBOX_INTERVAL: 1s
+      PAYMENTS_SCHEDULER_INBOX_INTERVAL: 1s
+      PAYMENTS_SCHEDULER_OUTBOX_INTERVAL: 1s
+      PAYMENTS_SCHEDULER_EXPIRATION_INTERVAL: 1s

@@ -1,0 +1,7 @@
+spring:
+  cloud:
+    consul:
+      discovery:
+        metadata:
+          contextPath: /booking-service-v1.0.0
+        health-check-path: /booking-service-v1.0.0/actuator/health/readiness

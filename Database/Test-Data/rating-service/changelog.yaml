@@ -1,0 +1,7 @@
+databaseChangeLog:
+  - include:
+      file: v1/001-insert-rating-test-data.sql
+      relativeToChangelogFile: true
+  - include:
+      file: v1/002-demo-carriage-rate-plans.sql
+      relativeToChangelogFile: true

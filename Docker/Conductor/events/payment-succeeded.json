@@ -1,0 +1,23 @@
+{
+  "name": "payment_succeeded_to_conductor",
+  "event": "jsm:payments.orders.payment.succeeded",
+  "condition": "$.eventType == 'PaymentSucceeded'",
+  "actions": [
+    {
+      "action": "complete_task",
+      "complete_task": {
+        "workflowId": "${workflowId}",
+        "taskRefName": "${taskRefName}",
+        "output": {
+          "orderId": "${payload.orderId}",
+          "success": "${payload.success}",
+          "paymentSessionId": "${payload.paymentSessionId}",
+          "paymentTransactionId": "${payload.paymentTransactionId}",
+          "amount": "${payload.amount}",
+          "currencyCode": "${payload.currencyCode}"
+        }
+      }
+    }
+  ],
+  "active": true
+}

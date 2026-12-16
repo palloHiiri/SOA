@@ -1,0 +1,62 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Tickets REST API",
+    "description": "REST compatibility adapter. All operations are forwarded to Tickets Service through SOAP 1.1.",
+    "version": "1.0.0"
+  },
+  "servers": [{"url": "/"}],
+  "paths": {
+    "/api/v1/tickets": {
+      "get": {
+        "summary": "Получить билеты рейса и вагона",
+        "parameters": [
+          {"name": "tripId", "in": "query", "required": true, "schema": {"type": "integer", "format": "int64"}},
+          {"name": "carriageId", "in": "query", "required": true, "schema": {"type": "integer", "format": "int64"}},
+          {"name": "carriageSeatId", "in": "query", "required": false, "schema": {"type": "integer"}}
+        ],
+        "responses": {"200": {"description": "Билет или список билетов"}, "400": {"description": "Некорректные параметры"}, "503": {"description": "Tickets SOAP service недоступен"}}
+      }
+    },
+    "/api/v1/tickets/{ticketId}": {
+      "get": {
+        "summary": "Получить билет по UUID",
+        "parameters": [{"name": "ticketId", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "responses": {"200": {"description": "Билет"}, "404": {"description": "Билет не найден"}}
+      }
+    },
+    "/api/v1/tickets/bulk": {
+      "post": {
+        "summary": "Получить данные билетов для тарификации",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["ticketIds"], "properties": {"ticketIds": {"type": "array", "maxItems": 100, "items": {"type": "string", "format": "uuid"}}}}}}},
+        "responses": {"200": {"description": "Найденные билеты"}}
+      }
+    },
+    "/api/v1/tickets/batch-check": {
+      "post": {
+        "summary": "Проверить существование билетов",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["ticketIds"], "properties": {"ticketIds": {"type": "array", "maxItems": 200, "items": {"type": "string", "format": "uuid"}}}}}}},
+        "responses": {"200": {"description": "Существующие UUID"}}
+      }
+    },
+    "/api/v1/tickets/ticket-types": {"get": {"summary": "Получить типы билетов", "responses": {"200": {"description": "Справочник типов"}}}},
+    "/api/v1/tickets/search": {
+      "get": {
+        "summary": "Найти прямые рейсы по станциям и дате",
+        "parameters": [
+          {"name": "originId", "in": "query", "required": true, "schema": {"type": "integer", "format": "int64"}},
+          {"name": "destinationId", "in": "query", "required": true, "schema": {"type": "integer", "format": "int64"}},
+          {"name": "date", "in": "query", "required": true, "schema": {"type": "string", "format": "date"}}
+        ],
+        "responses": {"200": {"description": "Рейсы и выпущенные билеты"}}
+      }
+    },
+    "/api/v1/tickets/trips/{id}/publish": {
+      "post": {
+        "summary": "Выпустить билеты по местам состава",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "responses": {"200": {"description": "Выпущенные билеты"}}
+      }
+    }
+  }
+}
